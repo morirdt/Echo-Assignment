@@ -1,0 +1,25 @@
+[project]
+name = "libfix"
+version = "0.1.0"
+description = "Prototype: plan and apply resolver-safe fixes (bump or backport) for vulnerable language packages."
+requires-python = ">=3.12"
+dependencies = ["packaging>=24", "rich>=13"]
+
+[project.optional-dependencies]
+# hatchling is the toy packages' build backend; having it in the venv lets us build them with
+# --no-build-isolation, i.e. fully offline.
+dev = ["pytest>=8", "hatchling>=1.25"]
+
+[project.scripts]
+libfix = "libfix.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/libfix"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["e2e: calls uv against the fixture index (slower)"]

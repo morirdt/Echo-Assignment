@@ -1,0 +1,5 @@
+acme-yaml>=1.2
+acme-http==2.0.0
+acme-report>=3.1
+acme-template>=3.2
+acme-crypto-lite
