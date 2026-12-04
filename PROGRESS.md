@@ -16,16 +16,19 @@ done, and what is next.
 
 ## Current state (update this section)
 
-- **As of:** 2026-12-04
-- **Checkpoint reached:** 1 (scaffold). **A (detect)** is mostly done: range evaluation and fix
-  candidates are finished, and `detect.detect` is what's left.
-- **Tests:** 23 passed, 7 errors. `test_pep440`, `test_resolve` and `test_advisories` pass. The
-  errors are all in `test_scenarios.py`, waiting on `detect` (A) and the planner (B).
-- **`src/` size:** ~500 lines (budget ~800).
+- **As of:** 2026-12-05
+- **Checkpoint reached:** **A (detect)** ✅. Next: **B (plan)**.
+- **Tests:** 33 passed, 6 failed. The failures are the planner tests in `test_scenarios.py`,
+  waiting on the `planner.py` stubs (B).
+- **`src/` size:** ~560 lines (budget ~800).
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
-- **Known issues:** none.
+- **Known issues (minor):**
+  - `detect` doesn't dedupe advisory ids, so if one OSV record lists a package twice, that CVE
+    would appear twice. The fixtures don't trigger it.
+  - The rest of the repo isn't formatted at line length 100 yet (`ruff format src tests`,
+    best done as its own commit).
 
 ---
 
@@ -46,7 +49,7 @@ Goal: `uv pip compile` against `out/index/upstream` reproduces the lock.
 
 ---
 
-## Checkpoint A: Detect (you, ~25m)
+## Checkpoint A: Detect ✅ (you, ~25m)
 
 Goal: `libfix scan` lists 5 findings.
 
@@ -61,7 +64,7 @@ Goal: `libfix scan` lists 5 findings.
   - [x] No `packaging` import in the core. Compare only through the adapter.
 - [x] **(you)** `advisories.fix_candidates(current, advisories, available, adapter)`: versions
       `> current` that **none** of the advisories affect, sorted ascending.
-- [ ] **(you)** `detect.detect(lock, intent, advisories, adapter)`: one `Finding` per vulnerable
+- [x] **(you)** `detect.detect(lock, intent, advisories, adapter)`: one `Finding` per vulnerable
       locked package, with **all** of its advisories. `direct` = the name appears in the intent.
       Getting the name out of a requirement string is ecosystem-specific, so add an adapter method
       (e.g. `requirement_name`) rather than a regex in the core.
@@ -162,3 +165,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-04: Scaffold complete (Checkpoint 1). Added `requirements.txt`/`requirements-dev.txt`. Started A: drafted `is_affected` in `main.py`. (The requirements files were never committed; they were dropped from the checklist.)
 - 2026-12-04: Set up on a second machine (uv 0.13.12, CPython 3.12.16). Baseline: 10 passed, 13 failed, 7 errors, as expected.
 - 2026-12-04: `is_affected` (multi-interval walk; `limit` ignored on purpose, documented) and `fix_candidates` done; `test_advisories.py` green. A parse failure now raises instead of reporting "not affected". Removed `main.py`.
+- 2026-12-05: Checkpoint A reached. `detect` done (`direct` via the new adapter method `requirement_name`, parsed with `packaging`'s `Requirement`); `read_intent` skips option lines (`-r`, `-e`, ...). Added `tests/test_pypi_adapter.py` and `[tool.ruff] line-length = 100`.

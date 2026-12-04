@@ -1,4 +1,5 @@
 """PyPI adapter: the only module that knows about Python packaging (PEP 440/503, wheels, uv)."""
+
 from __future__ import annotations
 
 import os
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from packaging.requirements import Requirement
 from packaging.version import Version
 
 from libfix.models import PatchResult, Resolution
@@ -18,8 +20,12 @@ class PyPIAdapter:
     name = "PyPI"
 
     def __init__(self, index_dirs: list[Path], cache_dir: Path) -> None:
-        self.index_dirs = index_dirs  # find-links dirs: upstream first, then the Echo index
-        self.cache_dir = cache_dir    # dedicated uv cache: avoids stale wheels after rebuilds
+        self.index_dirs = (
+            index_dirs  # find-links dirs: upstream first, then the Echo index
+        )
+        self.cache_dir = (
+            cache_dir  # dedicated uv cache: avoids stale wheels after rebuilds
+        )
 
     # --- identity & ordering -------------------------------------------------------------
     def normalize_name(self, name: str) -> str:
@@ -35,6 +41,10 @@ class PyPIAdapter:
     def pin(self, name: str, version: str) -> str:
         return f"{name}=={version}"
 
+    def requirement_name(self, req: str) -> str:
+        """Normalized name out of a raw requirement string (PEP 508)."""
+        return self.normalize_name(Requirement(req).name)
+
     # --- lock / intent / index -----------------------------------------------------------
     def read_lock(self, path: Path) -> dict[str, str]:
         pins = {}
@@ -44,8 +54,9 @@ class PyPIAdapter:
         return pins
 
     def read_intent(self, path: Path) -> list[str]:
+        """Requirement lines only. Option lines (-r, -c, -e, --index-url, ...) are skipped."""
         lines = (ln.split("#", 1)[0].strip() for ln in path.read_text().splitlines())
-        return [ln for ln in lines if ln]
+        return [ln for ln in lines if ln and not ln.startswith("-")]
 
     def available_versions(self, name: str) -> list[str]:
         """Versions on the configured indexes, from wheel filenames ({dist}-{ver}-...whl)."""
@@ -58,8 +69,12 @@ class PyPIAdapter:
         return sorted(found, key=Version)
 
     # --- resolution ----------------------------------------------------------------------
-    def resolve(self, intent: list[str], constraints: list[str],
-                preferences: dict[str, str] | None = None) -> Resolution:
+    def resolve(
+        self,
+        intent: list[str],
+        constraints: list[str],
+        preferences: dict[str, str] | None = None,
+    ) -> Resolution:
         """Run the real resolver (`uv pip compile`) over intent + constraints.
 
         `preferences` (soft pins) are seeded into the output file: uv keeps existing pins unless
@@ -75,15 +90,29 @@ class PyPIAdapter:
             (t / "constraints.txt").write_text("\n".join(constraints) + "\n")
             prefs = [self.pin(n, v) for n, v in (preferences or {}).items()]
             (t / "resolved.txt").write_text("\n".join(prefs) + "\n")
-            cmd = ["uv", "pip", "compile", str(t / "requirements.in"),
-                   "-c", str(t / "constraints.txt"), "--no-index",
-                   "--python-version", "3.12", "--no-header", "--no-annotate",
-                   "-o", str(t / "resolved.txt"), "--quiet"]
+            cmd = [
+                "uv",
+                "pip",
+                "compile",
+                str(t / "requirements.in"),
+                "-c",
+                str(t / "constraints.txt"),
+                "--no-index",
+                "--python-version",
+                "3.12",
+                "--no-header",
+                "--no-annotate",
+                "-o",
+                str(t / "resolved.txt"),
+                "--quiet",
+            ]
             for d in self.index_dirs:
                 if d.is_dir():
                     cmd += ["--find-links", str(d)]
             env = {**os.environ, "UV_CACHE_DIR": str(self.cache_dir)}
-            p = subprocess.run(cmd, check=False, capture_output=True, text=True, env=env)
+            p = subprocess.run(
+                cmd, check=False, capture_output=True, text=True, env=env
+            )
             if p.returncode != 0:
                 return Resolution(ok=False, conflict=_trim(p.stderr))
             return Resolution(ok=True, pins=self.read_lock(t / "resolved.txt"))
@@ -110,5 +139,7 @@ class PyPIAdapter:
 
 def _trim(stderr: str, max_lines: int = 8) -> str:
     """Keep the resolver's explanation, drop hints/noise."""
-    lines = [ln.rstrip() for ln in stderr.splitlines() if ln.strip() and "hint:" not in ln]
+    lines = [
+        ln.rstrip() for ln in stderr.splitlines() if ln.strip() and "hint:" not in ln
+    ]
     return "\n".join(lines[:max_lines])

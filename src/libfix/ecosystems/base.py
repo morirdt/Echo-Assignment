@@ -3,6 +3,7 @@
 Everything the core needs to know about PyPI/npm/Maven goes through this Protocol.
 Adding npm = writing ecosystems/npm.py; the core does not change.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,12 +17,17 @@ class EcosystemAdapter(Protocol):
 
     def normalize_name(self, name: str) -> str: ...
     def parse_version(self, v: str) -> Any: ...  # totally ordered, comparable object
+    def requirement_name(self, req: str) -> str: ...  # normalized name of a requirement
     def bump_kind(self, old: str, new: str) -> str: ...  # "patch" | "minor" | "major"
     def read_lock(self, path: Path) -> dict[str, str]: ...  # name -> version
-    def read_intent(self, path: Path) -> list[str]: ...    # raw requirement strings
+    def read_intent(self, path: Path) -> list[str]: ...  # raw requirement strings
     def available_versions(self, name: str) -> list[str]: ...
-    def resolve(self, intent: list[str], constraints: list[str],
-                preferences: dict[str, str] | None = None) -> Resolution: ...
+    def resolve(
+        self,
+        intent: list[str],
+        constraints: list[str],
+        preferences: dict[str, str] | None = None,
+    ) -> Resolution: ...
     # constraints: hard. preferences: soft ("keep these pins unless they must move").
     def pin(self, name: str, version: str) -> str: ...  # constraint string, e.g. "a==1.0"
 
