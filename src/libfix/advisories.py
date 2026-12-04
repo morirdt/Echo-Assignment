@@ -1,4 +1,8 @@
-"""OSV advisories: loading (done) and ECOSYSTEM range evaluation (TODO: yours)."""
+"""OSV advisories: loading, ECOSYSTEM range evaluation, and fix candidates.
+
+Versions are only ever compared through `adapter.parse_version`, so this module stays
+ecosystem-agnostic.
+"""
 
 from __future__ import annotations
 
@@ -41,19 +45,70 @@ def load_fixture_advisories(
     return out
 
 
-def is_affected(version: str, advisory: Advisory, adapter: EcosystemAdapter) -> bool:
-    """TODO(you): OSV ECOSYSTEM range semantics. See https://ossf.github.io/osv-schema/#affectedranges
+# At the same version, "introduced" should come before the closing events
+EVENT_ORDER = {"introduced": 0, "last_affected": 1, "fixed": 2, "limit": 3}
 
-    - `advisory.ranges` is a list of ranges; each range is a list of events, like
-      [{"introduced": "0"}, {"fixed": "1.2.3"}] or [{"introduced": "0"}, {"last_affected": "0.9.1"}].
-    - Sort a range's events by version (adapter.parse_version); "0" means "from the beginning".
-    - affected  <=>  >= an `introduced` and (< the following `fixed` or <= the following `last_affected`).
-      An `introduced` with nothing after it means "still affected".
-    - Also affected if `version` is in `advisory.versions`.
-    - Compare via adapter.parse_version only; no packaging imports here.
+
+def sort_events(
+    events: list[dict[str, str]], adapter: EcosystemAdapter
+) -> list[dict[str, str]]:
+    """Order a range's OSV events by the version each one carries.
+
+    Every event has exactly one key (`introduced`, `fixed`, `last_affected`, or `limit`), so
+    the sort key is that key's value, whatever the key is. "0" parses as the lowest version,
+    which matches its OSV meaning ("from the beginning"). Ties at the same version are broken
+    by EVENT_ORDER, so `introduced` comes before the closing events.
     """
 
-    print(advisory.versions)
+    def key(event: dict[str, str]) -> tuple:
+        ((kind, ver),) = event.items()  # each event has exactly one key
+        return (adapter.parse_version(ver), EVENT_ORDER.get(kind, 99))
+
+    return sorted(events, key=key)
+
+
+def version_in_range(
+    version: str, range_events: list[dict[str, str]], adapter: EcosystemAdapter
+) -> bool:
+    """Is `version` inside one OSV ECOSYSTEM range (a single events list)?
+
+    Walks the events in version order, tracking whether `version` is inside an interval:
+    `introduced` opens one (inclusive), `fixed` closes it (exclusive), and `last_affected`
+    closes it (inclusive). One range can hold several intervals. An interval that is never
+    closed is open-ended, so the version is still affected.
+
+    `limit` events are ignored: they're meant for GIT ranges, and ignoring one can only
+    over-report (call a version affected), never hide a vulnerable one.
+    """
+    v = adapter.parse_version(version)
+    affected = False
+    for event in sort_events(range_events, adapter):
+        ((kind, ver),) = event.items()
+        ev = adapter.parse_version(ver)
+        if kind == "introduced" and v >= ev:
+            affected = True
+        elif kind == "fixed" and v >= ev:  # noqa: SIM114
+            affected = False
+        elif kind == "last_affected" and v > ev:
+            affected = False
+    return affected
+
+
+def is_affected(version: str, advisory: Advisory, adapter: EcosystemAdapter) -> bool:
+    """Does `advisory` affect `version`? OSV ECOSYSTEM semantics, see
+    https://ossf.github.io/osv-schema/#affectedranges
+
+    Affected if `version` falls in **any** of the advisory's ranges, or appears in its explicit
+    `versions` list. A version the adapter can't parse raises; it is never treated as safe.
+    """
+
+    return (
+        any(
+            version_in_range(version, range_events, adapter)
+            for range_events in advisory.ranges
+        )
+        or version in advisory.versions
+    )
 
 
 def fix_candidates(
@@ -62,6 +117,16 @@ def fix_candidates(
     available: list[str],
     adapter: EcosystemAdapter,
 ) -> list[str]:
-    """TODO(you): available versions > current that are affected by NONE of `advisories`,
-    sorted ascending (so [0] is the least upgrade). Fix all of a package's advisories at once."""
-    raise NotImplementedError
+    """Upgrade targets that fix all of a package's open advisories at once.
+
+    Returns the `available` versions above `current` that **none** of `advisories` affect,
+    sorted ascending, so `[0]` is the least upgrade. An empty list means there is no upstream
+    fix, and the planner reports the finding as unresolved.
+    """
+    clean = [
+        v
+        for v in available
+        if adapter.parse_version(v) > adapter.parse_version(current)
+        and not any(is_affected(v, adv, adapter) for adv in advisories)
+    ]
+    return sorted(clean, key=adapter.parse_version)
