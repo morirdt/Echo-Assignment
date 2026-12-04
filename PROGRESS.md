@@ -17,10 +17,9 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **A (detect)** ✅. Next: **B (plan)**.
-- **Tests:** 33 passed, 6 failed. The failures are the planner tests in `test_scenarios.py`,
-  waiting on the `planner.py` stubs (B).
-- **`src/` size:** ~560 lines (budget ~800).
+- **Checkpoint reached:** **B (plan)** ✅. Next: **C (backport)**.
+- **Tests:** 39 passed, 0 failed. `libfix plan` matches the §5 table and exits 2 (crypto-lite).
+- **`src/` size:** ~635 lines (budget ~800). C and D still need to fit in the remaining ~165.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
@@ -29,6 +28,8 @@ done, and what is next.
     would appear twice. The fixtures don't trigger it.
   - The rest of the repo isn't formatted at line length 100 yet (`ruff format src tests`,
     best done as its own commit).
+  - CLAUDE.md §7.3 still describes checking policy before resolving; the code resolves first
+    (see Checkpoint B). Update §7.3 to match before the presentation.
 
 ---
 
@@ -77,24 +78,29 @@ template, and crypto-lite.
 
 ---
 
-## Checkpoint B: Plan (you, ~40m). This alone is a credible demo.
+## Checkpoint B: Plan ✅ (written by Claude at your request, ~40m). This alone is a credible demo.
 
 Goal: `libfix plan` matches the §5 table.
 
-- [ ] **(you)** `planner.cascade_diff(before, after)` → `{name: (old, new)}`, using `""` for an
+- [x] `planner.cascade_diff(before, after)` → `{name: (old, new)}`, using `""` for an
       added or removed side.
-- [ ] **(you)** `planner.plan(finding, lock, intent, adapter, max_bump)`, following CLAUDE.md §7.3 in order:
-  1. [ ] No candidates → `unresolved` ("no upstream version outside affected ranges").
-  2. [ ] Least upgrade = `candidates[0]`. If `adapter.bump_kind` is beyond `max_bump` → backport
-         ("policy: fix only in a major (3.2.0 → 4.0.0)").
-  3. [ ] **Strict:** `resolve(intent, [pins of every other locked pkg] + [target==candidate])`.
-         OK → `bump`. For a transitive target, the reason says the deliverable is a **constraint**.
-  4. [ ] **Relaxed** (strict UNSAT): `resolve(intent, [target==candidate], preferences=lock)`.
-         UNSAT → backport and cite the conflict. Cascade beyond policy → backport. Otherwise → bump,
-         with the cascade in the evidence.
-  5. [ ] Backport only if every advisory has `fix_patch`, else `needs_human`.
-  - [ ] `resolver_evidence = {"strict": {...}, "relaxed": {"ok", "cascade"|"conflict"}}`
-  - [ ] Build constraint strings only with `adapter.pin()`. No `"=="` literals in the core.
+- [x] `planner.plan(finding, lock, intent, adapter, max_bump)`. **Resolve first, then apply
+      policy.** This differs from the order in CLAUDE.md §7.3, which checks policy first; the §5
+      table and the tests need resolver evidence for pathsafe and template, whose targets are
+      themselves major bumps.
+  1. [x] No candidates → `unresolved` ("no upstream version outside affected ranges").
+  2. [x] Target = `candidates[0]` (least upgrade).
+  3. [x] **Strict:** `resolve(intent, [pins of every other locked pkg] + [target pin])`.
+  4. [x] **Relaxed** (only if strict is UNSAT): `resolve(intent, [target pin], preferences=lock)`.
+         UNSAT → backport, citing the conflict.
+  5. [x] **Policy** over the target's own bump and every bump in the cascade (`BUMP_ORDER`).
+         Another package beyond policy → backport ("bump to 2.0.1 requires cascade acme-report
+         3.1.0→4.0.0 (major) …"). Only the target beyond policy → backport ("policy: fix only in a
+         major (3.2.0 → 4.0.0) …"). Otherwise → `bump`; a transitive target ships as a constraint.
+  6. [x] Backport only if every advisory has `fix_patch`, else `needs_human`.
+  - [x] `resolver_evidence = {"strict": {"ok", "conflict"?}, "relaxed": {"ok", "cascade"|"conflict"}}`
+  - [x] Constraint strings only via `adapter.pin()`. No `"=="` literals in the core.
+  - [x] For a backport, `target_version` stays `None` until Checkpoint C builds `+echo.N`.
 
 **Done when:** `uv run pytest tests/test_scenarios.py` is green (yaml bump 1.2.3, urlparse bump
 1.0.4, pathsafe backport with an `acme-report 3.1.0→4.0.0` cascade, template backport,
@@ -166,3 +172,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-04: Set up on a second machine (uv 0.13.12, CPython 3.12.16). Baseline: 10 passed, 13 failed, 7 errors, as expected.
 - 2026-12-04: `is_affected` (multi-interval walk; `limit` ignored on purpose, documented) and `fix_candidates` done; `test_advisories.py` green. A parse failure now raises instead of reporting "not affected". Removed `main.py`.
 - 2026-12-05: Checkpoint A reached. `detect` done (`direct` via the new adapter method `requirement_name`, parsed with `packaging`'s `Requirement`); `read_intent` skips option lines (`-r`, `-e`, ...). Added `tests/test_pypi_adapter.py` and `[tool.ruff] line-length = 100`.
+- 2026-12-05: Checkpoint B reached. Planner written by Claude at Mori's request: resolve first, then policy over the target + cascade. All 39 tests pass; `libfix plan` exits 2.
