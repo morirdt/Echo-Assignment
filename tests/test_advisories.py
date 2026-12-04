@@ -1,4 +1,5 @@
 """OSV ECOSYSTEM range semantics (yours to make green)."""
+
 import pytest
 
 from libfix.advisories import fix_candidates, is_affected
@@ -6,22 +7,40 @@ from libfix.models import Advisory
 
 
 def adv(*events, versions=()):
-    return Advisory(id="X", aliases=[], package="p", ranges=[list(events)], versions=list(versions))
+    return Advisory(
+        id="X",
+        aliases=[],
+        package="p",
+        ranges=[list(events)],
+        versions=list(versions),
+    )
 
 
-@pytest.mark.parametrize("v,expected", [("0.1", True), ("1.2.2", True), ("1.2.3", False), ("2.0", False)])
+@pytest.mark.parametrize(
+    "v,expected", [("0.1", True), ("1.2.2", True), ("1.2.3", False), ("2.0", False)]
+)
 def test_introduced_zero_fixed(adapter, v, expected):
-    assert is_affected(v, adv({"introduced": "0"}, {"fixed": "1.2.3"}), adapter) is expected
+    assert (
+        is_affected(v, adv({"introduced": "0"}, {"fixed": "1.2.3"}), adapter)
+        is expected
+    )
 
 
 @pytest.mark.parametrize("v,expected", [("0.9.1", True), ("0.9.2", False)])
 def test_last_affected_is_inclusive(adapter, v, expected):
-    assert is_affected(v, adv({"introduced": "0"}, {"last_affected": "0.9.1"}), adapter) is expected
+    assert (
+        is_affected(v, adv({"introduced": "0"}, {"last_affected": "0.9.1"}), adapter)
+        is expected
+    )
 
 
-@pytest.mark.parametrize("v,expected", [("0.9", False), ("1.0", True), ("1.5", False), ("2.0", True)])
+@pytest.mark.parametrize(
+    "v,expected", [("0.9", False), ("1.0", True), ("1.5", False), ("2.0", True)]
+)
 def test_multiple_intervals_unsorted_events(adapter, v, expected):
-    a = adv({"introduced": "2.0"}, {"fixed": "1.5"}, {"introduced": "1.0"})  # deliberately unsorted
+    a = adv(
+        {"introduced": "2.0"}, {"fixed": "1.5"}, {"introduced": "1.0"}
+    )  # deliberately unsorted
     assert is_affected(v, a, adapter) is expected
 
 

@@ -1,5 +1,9 @@
 # CLAUDE.md — `libfix` prototype (Echo home assignment)
 
+> **Progress tracking:** read `PROGRESS.md` before changing code. It says which checkpoint we're at,
+> which items are the user's to implement (marked "(you)"; don't implement them unasked), and
+> how to update it.
+
 ## 1. Context (read first)
 
 This repo is a **prototype for a job-interview home assignment** from Echo, a company that ships

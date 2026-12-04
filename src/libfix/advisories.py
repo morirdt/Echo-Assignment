@@ -1,4 +1,5 @@
 """OSV advisories: loading (done) and ECOSYSTEM range evaluation (TODO: yours)."""
+
 from __future__ import annotations
 
 import json
@@ -8,7 +9,9 @@ from libfix.ecosystems.base import EcosystemAdapter
 from libfix.models import Advisory
 
 
-def load_fixture_advisories(directory: Path, adapter: EcosystemAdapter) -> list[Advisory]:
+def load_fixture_advisories(
+    directory: Path, adapter: EcosystemAdapter
+) -> list[Advisory]:
     """One Advisory per (OSV record, affected package) in this adapter's ecosystem.
 
     GIT ranges are ignored on purpose: we only reason about published versions.
@@ -20,15 +23,21 @@ def load_fixture_advisories(directory: Path, adapter: EcosystemAdapter) -> list[
         for aff in rec.get("affected", []):
             if aff["package"]["ecosystem"] != adapter.name:
                 continue
-            out.append(Advisory(
-                id=rec["id"],
-                aliases=rec.get("aliases", []),
-                package=adapter.normalize_name(aff["package"]["name"]),
-                ranges=[r["events"] for r in aff.get("ranges", []) if r["type"] == "ECOSYSTEM"],
-                versions=aff.get("versions", []),
-                fix_patch=ds.get("fix_patch"),
-                exploit_test=ds.get("exploit_test"),
-            ))
+            out.append(
+                Advisory(
+                    id=rec["id"],
+                    aliases=rec.get("aliases", []),
+                    package=adapter.normalize_name(aff["package"]["name"]),
+                    ranges=[
+                        r["events"]
+                        for r in aff.get("ranges", [])
+                        if r["type"] == "ECOSYSTEM"
+                    ],
+                    versions=aff.get("versions", []),
+                    fix_patch=ds.get("fix_patch"),
+                    exploit_test=ds.get("exploit_test"),
+                )
+            )
     return out
 
 
@@ -43,12 +52,16 @@ def is_affected(version: str, advisory: Advisory, adapter: EcosystemAdapter) -> 
     - Also affected if `version` is in `advisory.versions`.
     - Compare via adapter.parse_version only; no packaging imports here.
     """
-   
+
     print(advisory.versions)
 
 
-def fix_candidates(current: str, advisories: list[Advisory], available: list[str],
-                   adapter: EcosystemAdapter) -> list[str]:
+def fix_candidates(
+    current: str,
+    advisories: list[Advisory],
+    available: list[str],
+    adapter: EcosystemAdapter,
+) -> list[str]:
     """TODO(you): available versions > current that are affected by NONE of `advisories`,
     sorted ascending (so [0] is the least upgrade). Fix all of a package's advisories at once."""
     raise NotImplementedError

@@ -1,4 +1,5 @@
 """Ecosystem-agnostic data model. Dataclasses inside the core; JSON only at the edges."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,7 +11,7 @@ ResolutionType = Literal["bump", "backport", "unresolved", "needs_human"]
 @dataclass(frozen=True)
 class PackageRef:
     ecosystem: str  # OSV ecosystem string, e.g. "PyPI"
-    name: str       # normalized
+    name: str  # normalized
     version: str
 
     @property
@@ -21,18 +22,23 @@ class PackageRef:
 @dataclass
 class Advisory:
     """Subset of an OSV record, flattened to one affected package."""
+
     id: str
     aliases: list[str]
-    package: str       # normalized name
-    ranges: list[dict]  # OSV ECOSYSTEM range events: [{"introduced": "0"}, {"fixed": "2.0.1"}]
+    package: str  # normalized name
+    ranges: list[
+        list[dict[str, str]]
+    ]  # one OSV ECOSYSTEM events list per range, e.g. [[{"introduced": "0"}, {"fixed": "2.0.1"}]]
     versions: list[str] = field(default_factory=list)  # OSV explicit "versions" list
-    fix_patch: str | None = None     # fixture-only extension (database_specific)
+    fix_patch: str | None = None  # fixture-only extension (database_specific)
     exploit_test: str | None = None  # fixture-only extension (database_specific)
 
     @property
     def cve(self) -> str:
         """Prefer a CVE-* id for reporting, fall back to the OSV/GHSA id."""
-        return next((a for a in [self.id, *self.aliases] if a.startswith("CVE-")), self.id)
+        return next(
+            (a for a in [self.id, *self.aliases] if a.startswith("CVE-")), self.id
+        )
 
 
 @dataclass
@@ -46,7 +52,7 @@ class Finding:
 class Resolution:
     ok: bool
     pins: dict[str, str] = field(default_factory=dict)  # normalized name -> version
-    conflict: str = ""                                   # resolver's explanation when not ok
+    conflict: str = ""  # resolver's explanation when not ok
 
 
 @dataclass
@@ -76,4 +82,4 @@ class Artifact:
     metadata_invariant: bool
     exploit_before: str  # "fail" (vulnerable) | "pass"
     exploit_after: str
-    built_at: str        # SOURCE_DATE_EPOCH-derived, not wall clock
+    built_at: str  # SOURCE_DATE_EPOCH-derived, not wall clock

@@ -27,7 +27,47 @@ def is_affected(version: str, advisory: Advisory, adapter: EcosystemAdapter) -> 
     - Compare via adapter.parse_version only; no packaging imports here.
     """
 
-    print(advisory.ranges)
+    try:
+        parsed_version = adapter.parse_version(version)
+    except Exception as e:
+        console.print(f"[red]Error parsing version {version}: {e}[/red]")
+        return False
+
+    for range_events in advisory.ranges:
+        if not range_events:
+            continue
+        range_events = sorted(range_events, key=lambda e: adapter.parse_version(e.get("introduced", "0")))
+        introduced = range_events[0].get("introduced", "0")
+        fixed = range_events[1].get("fixed", None) if len(range_events) > 1 else None
+        last_affected = range_events[1].get("last_affected", None) if len(range_events) > 1 else None
+
+        try:
+            parsed_introduced = adapter.parse_version(introduced)
+        except Exception as e:
+            console.print(f"[red]Error parsing introduced version {introduced}: {e}[/red]")
+            return False
+
+        if parsed_version >= parsed_introduced:
+            if fixed is not None:
+                try:
+                    parsed_fixed = adapter.parse_version(fixed)
+                except Exception as e:
+                    console.print(f"[red]Error parsing fixed version {fixed}: {e}[/red]")
+                    return False
+                if parsed_version < parsed_fixed:
+                    return True
+            elif last_affected is not None:
+                try:
+                    parsed_last_affected = adapter.parse_version(last_affected)
+                except Exception as e:
+                    console.print(f"[red]Error parsing last_affected version {last_affected}: {e}[/red]")
+                    return False
+                if parsed_version <= parsed_last_affected:
+                    return True
+            else:
+                return True
+
+    return False
 
 
 def make_adapter() -> PyPIAdapter:
@@ -43,7 +83,7 @@ if __name__ == "__main__":
         id="OSV-2023-1234",
         aliases=["CVE-2023-1234"],
         package="example",
-        ranges=[[{"introduced": "0"}, {"fixed": "1.2.3"}]],
+        ranges=[[{"fixed": "1.2.3"}, {"introduced": "0"}]],
         versions=["1.2.0", "1.2.1"],
         fix_patch=None,
         exploit_test=None,
