@@ -17,8 +17,9 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **C (backport)** ✅. Working on **D**: catalog-aware `detect`, the `fix`
-  command and `out/report.json` are done; only `demo` is left.
+- **Checkpoint reached:** **D (verify + report + demo)** ✅. `rm -rf out && uv run libfix demo`
+  runs offline in ~4s and is deterministic (two runs give byte-identical report, catalog and
+  VEX). Next: **README** (Checkpoint 6), then a fresh-clone test.
 - **Tests:** 49 passed, 0 failed (~6s).
 - **`src/` size:** ~1,170 lines in total, about two thirds code. Over the ~800 budget; `demo`
   should be a thin wrapper around `fix`.
@@ -157,7 +158,7 @@ and metadata_invariant=true.
 
 ---
 
-## Checkpoint D: Verify + report + demo (you, ~20m) (in progress)
+## Checkpoint D: Verify + report + demo ✅ (~20m)
 
 Goal: `libfix demo` runs clean from scratch (CLAUDE.md §7.6, §8, §9).
 
@@ -178,8 +179,10 @@ Goal: `libfix demo` runs clean from scratch (CLAUDE.md §7.6, §8, §9).
       `FixResult`, written by `fix` (also when re-resolution fails). Adds a `verification` section
       beyond §9: resolve ok, unexpected changes, CVEs still open, CVEs fixed by Echo (with VEX).
       The terminal tables stay in the CLI.
-- [ ] **(you)** `demo` command: wipe `out/` including `uv-cache`, build the upstream index
-      (`scripts/build_upstream_index.build_all`), run `fix`, print a summary. Exit codes 0/2.
+- [x] `demo` command (written by Claude at your request): refuses to run outside the repo root
+      (`out/` is relative), wipes `out/` including the uv cache, runs
+      `scripts/build_upstream_index.py`, runs `fix` with the scenario defaults, prints a summary
+      from `report.json`. Same exit code as `fix`. Removed the dead stub handling in `main`.
 
 **Done when:** `rm -rf out && uv run libfix demo` shows bump 2, backport 2, unresolved 1, and exits 2.
 The re-scan shows only CVE-2099-0005 open.
@@ -214,3 +217,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Checkpoint C reached. Catalog, VEX, `backport.py` and its e2e tests written by Claude at Mori's request. Both backports verified (exploit fail → pass, reproducible, metadata unchanged). 43 tests pass.
 - 2026-12-05: Checkpoint D in progress. Catalog-aware `detect`, the `fix` command and its e2e tests written by Claude at Mori's request; `libfix fix` gives 2 bumps, 2 backports, crypto-lite unresolved, only targets in the lock diff. Added the index check and `docs/COMMANDS.md`. 48 tests pass.
 - 2026-12-05: `report.py` written by Claude at Mori's request; `fix` writes `out/report.json` (summary bump 2, backport 2, unresolved 1). 49 tests pass. Only `demo` left in D.
+- 2026-12-05: Checkpoint D reached. `demo` written by Claude at Mori's request: bump 2, backport 2, unresolved 1, exit 2; only CVE-2099-0005 open after the fix. `docs/COMMANDS.md` updated.

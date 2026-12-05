@@ -7,7 +7,7 @@ How each command works, step by step, and which module does what. The advisories
 libfix scan  [--intent FILE] [--lock FILE]
 libfix plan  [--intent FILE] [--lock FILE] [--max-bump patch|minor|major]
 libfix fix   [--intent FILE] [--lock FILE] [--max-bump patch|minor|major]
-libfix demo                                   # not implemented yet
+libfix demo                                   # from scratch: wipe out/, build, fix
 ```
 
 Run them from the repo root (`uv run libfix …`): paths such as `out/` and `fixtures/` are relative.
@@ -154,17 +154,26 @@ contains only yaml, urlparse, pathsafe and template, and the rescan shows only C
 still open.
 
 **Running it twice** without clearing `out/` builds `+echo.2`, because the input lock still pins
-the upstream versions. To start over, either run `demo` or remove only the generated results
+the upstream versions. To start over, run `demo`, or remove only the generated results
 (`rm -rf out/echo-index out/work out/vex out/catalog.json`), which keeps the upstream index.
 
 ---
 
-## `libfix demo`: not implemented yet
+## `libfix demo`: the whole thing, from scratch
 
-Planned (Checkpoint D): wipe `out/` (including the uv cache), rebuild the upstream index, run
-`fix` on the demo scenario, and print a summary. Until then, run:
+The command for the presentation (`cli.cmd_demo`). It takes no options.
 
-```
-uv run python scripts/build_upstream_index.py
-uv run libfix fix
-```
+1. **Safety check:** it must run from the repo root (where `fixtures/` lives). `out/` is a
+   relative path, so this stops it from wiping an `out/` directory somewhere else.
+2. **Wipe `out/`**, including the uv cache, so no build from an earlier run can be reused.
+3. **Rebuild the upstream index** (`scripts/build_upstream_index.py`): the 15 toy wheels.
+4. **Run `fix`** on the demo scenario with `--max-bump minor`, printing the same three tables
+   and writing the same files.
+5. **Summary** from `out/report.json`: the count per plan type, the CVEs still open, and the
+   exit code.
+
+**Exit code:** the same as `fix`. On the demo scenario that's `2` (crypto-lite has no fix):
+`bump 2 · backport 2 · unresolved 1 · needs_human 0`, still open: CVE-2099-0005.
+
+It takes about 4 seconds, runs fully offline, and is deterministic: two runs produce
+byte-identical `report.json`, `catalog.json` and VEX documents.

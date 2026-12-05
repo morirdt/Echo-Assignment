@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from rich.console import Console
@@ -103,6 +107,33 @@ def cmd_fix(args: argparse.Namespace) -> int:
     return 0 if r.ok else 2
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    """From scratch: wipe out/ (uv cache included), rebuild the upstream index, run `fix`."""
+    if not (FIXTURES / "scenario").is_dir():  # out/ is relative: never wipe one elsewhere
+        raise SystemExit("Run `libfix demo` from the repo root (where fixtures/ lives).")
+    console.rule("libfix demo · SYNTHETIC advisories (CVE-2099-*), fictional acme-* packages")
+    shutil.rmtree(OUT, ignore_errors=True)
+    console.print(f"Wiped {OUT}/. Building the upstream index …")
+    build = [sys.executable, "scripts/build_upstream_index.py"]
+    if (p := subprocess.run(build, check=False, capture_output=True, text=True)).returncode:
+        raise SystemExit(f"Building the upstream index failed:\n{p.stdout}{p.stderr}")
+    console.print(f"Built {len(list((OUT / 'index' / 'upstream').glob('*.whl')))} wheels.\n")
+    defaults = argparse.Namespace(
+        intent=FIXTURES / "scenario" / "requirements.in",
+        lock=FIXTURES / "scenario" / "requirements.txt",
+        max_bump="minor",
+    )
+    code = cmd_fix(defaults)
+    doc = json.loads((OUT / "report.json").read_text())
+    summary = " · ".join(f"{k} {v}" for k, v in doc["summary"].items())
+    console.rule(f"Summary: {summary}")
+    still_open = ", ".join(doc["verification"]["still_open"]) or "none"
+    console.print(f"Still open after the fix: {still_open}")
+    verdict = "all fixed" if code == 0 else "something is left for a human"
+    console.print(f"Exit code {code} ({verdict})")
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="libfix")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -115,15 +146,8 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--max-bump", choices=["patch", "minor", "major"], default="minor")
     sub.add_parser("demo")
     args = ap.parse_args(argv)
-    handlers = {"scan": cmd_scan, "plan": cmd_plan, "fix": cmd_fix}
-    if args.cmd not in handlers:
-        console.print(f"[yellow]`{args.cmd}` is not implemented yet[/]")
-        return 1
-    try:
-        return handlers[args.cmd](args)
-    except NotImplementedError:
-        console.print("[yellow]A TODO stub was hit. Implement advisories/detect/planner first.[/]")
-        return 1
+    handlers = {"scan": cmd_scan, "plan": cmd_plan, "fix": cmd_fix, "demo": cmd_demo}
+    return handlers[args.cmd](args)
 
 
 if __name__ == "__main__":
