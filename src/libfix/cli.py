@@ -20,7 +20,9 @@ console = Console()
 
 def make_adapter() -> PyPIAdapter:
     return PyPIAdapter(
-        index_dirs=[OUT / "index" / "upstream", OUT / "echo-index"], cache_dir=OUT / "uv-cache"
+        index_dirs=[OUT / "index" / "upstream", OUT / "echo-index"],
+        cache_dir=OUT / "uv-cache",
+        source_dir=FIXTURES / "packages",
     )
 
 

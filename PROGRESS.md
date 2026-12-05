@@ -17,17 +17,19 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **B (plan)** ✅. Next: **C (backport)**.
-- **Tests:** 39 passed, 0 failed. `libfix plan` matches the §5 table and exits 2 (crypto-lite).
-- **`src/` size:** ~635 lines (budget ~800). C and D still need to fit in the remaining ~165.
+- **Checkpoint reached:** **B (plan)** ✅. Working on **C (backport)**: the six adapter methods
+  are done and checked by hand (pathsafe and template: exploit fails before, passes after;
+  double build is byte-identical; metadata unchanged). Next: `catalog.py`, `vex.py`, `backport.py`.
+- **Tests:** 39 passed, 0 failed. No automated test covers the backport steps yet.
+- **`src/` size:** ~780 lines (budget ~800). Most of the growth is docstrings and ruff's
+  one-argument-per-line wrapping, but C's core and D still have to fit: keep them lean, and
+  treat the budget as a guide rather than a hard limit.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
 - **Known issues (minor):**
   - `detect` doesn't dedupe advisory ids, so if one OSV record lists a package twice, that CVE
     would appear twice. The fixtures don't trigger it.
-  - The rest of the repo isn't formatted at line length 100 yet (`ruff format src tests`,
-    best done as its own commit).
   - CLAUDE.md §7.3 still describes checking policy before resolving; the code resolves first
     (see Checkpoint B). Update §7.3 to match before the presentation.
 
@@ -108,17 +110,26 @@ crypto-lite unresolved), and `uv run libfix plan` exits 2 because of crypto-lite
 
 ---
 
-## Checkpoint C: Backport (you, ~45m)
+## Checkpoint C: Backport (you, ~45m) (in progress)
 
 Goal: `1.4.2+echo.1` exists and both checks pass. The steps follow CLAUDE.md §7.5.
 
-Adapter (`ecosystems/pypi.py`, all currently `NotImplementedError`):
-- [ ] **(you)** `fetch_source`: copy `fixtures/packages/<name>/<ver>/` → `out/work/<name>-<ver>/`, then `git init` and commit.
-- [ ] **(you)** `apply_patch`: run `git apply --check`, then `git apply`. On failure → `PatchResult(ok=False, detail=stderr)`.
-- [ ] **(you)** `set_backport_version`: rewrite the `pyproject.toml` version to `X.Y.Z+echo.N` and return it.
-- [ ] **(you)** `build`: `uv build --wheel --no-build-isolation` (offline) with a fixed `SOURCE_DATE_EPOCH`. Returns the wheel path.
-- [ ] **(you)** `read_dependency_metadata`: read `Requires-Dist`/`Requires-Python` from the wheel's `METADATA`.
-- [ ] **(you)** `run_exploit_test`: install the wheel into a throwaway venv, run pytest on the exploit file, return pass/fail.
+Adapter (`ecosystems/pypi.py`): ✅ all six done. The adapter now takes `source_dir`
+(`fixtures/packages`), and `SOURCE_DATE_EPOCH` is one shared constant, also used by
+`scripts/build_upstream_index.py`.
+- [x] **(you)** `fetch_source`: fresh copy of `fixtures/packages/<name>/<ver>/` into `dest`, `git init`
+      and a commit with a fixed identity. Returns `dest`.
+- [x] **(you)** `apply_patch`: `git apply --check`, then `git apply`, patch path resolved to absolute.
+      On failure → `PatchResult(ok=False, detail=stderr)`.
+- [x] **(you)** `set_backport_version`: one-line regex replacement of `version = "<base>"`, so the
+      work repo's diff is the patch plus one line. Raises if there's no static version `<base>`.
+- [x] **(you)** `build`: `uv build --wheel --no-build-isolation --python sys.executable` with the fixed
+      `SOURCE_DATE_EPOCH`. `out` must be an empty directory (it expects exactly one wheel).
+- [x] `read_dependency_metadata` (written by Claude at your request): `Requires-Dist`,
+      `Provides-Extra`, `Requires-Python` from the wheel's `METADATA`, lists sorted.
+- [x] `run_exploit_test` (written by Claude at your request): the wheel goes on `PYTHONPATH` (no venv,
+      fully offline), and the test runs from a temp copy. Exit 0 → True, 1 → False, anything else
+      raises (the test couldn't run, which isn't evidence either way).
 
 Core:
 - [ ] **(you)** `backport.py`: orchestrate fetch → apply (fail → `needs_human`) → version
@@ -173,3 +184,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-04: `is_affected` (multi-interval walk; `limit` ignored on purpose, documented) and `fix_candidates` done; `test_advisories.py` green. A parse failure now raises instead of reporting "not affected". Removed `main.py`.
 - 2026-12-05: Checkpoint A reached. `detect` done (`direct` via the new adapter method `requirement_name`, parsed with `packaging`'s `Requirement`); `read_intent` skips option lines (`-r`, `-e`, ...). Added `tests/test_pypi_adapter.py` and `[tool.ruff] line-length = 100`.
 - 2026-12-05: Checkpoint B reached. Planner written by Claude at Mori's request: resolve first, then policy over the target + cascade. All 39 tests pass; `libfix plan` exits 2.
+- 2026-12-05: Formatted the repo with ruff at line length 100 (formatting-only commit). Checkpoint C adapter methods done; pathsafe and template backports verified by hand.

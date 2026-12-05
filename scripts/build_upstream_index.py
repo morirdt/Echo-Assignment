@@ -10,8 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from libfix.ecosystems.pypi import SOURCE_DATE_EPOCH
+
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE_DATE_EPOCH = "1700000000"  # fixed => reproducible wheels
 
 
 def build_all(

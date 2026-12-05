@@ -20,7 +20,11 @@ def upstream_index() -> Path:
 
 @pytest.fixture(scope="session")
 def adapter(upstream_index) -> PyPIAdapter:
-    return PyPIAdapter(index_dirs=[upstream_index], cache_dir=ROOT / "out" / "uv-cache")
+    return PyPIAdapter(
+        index_dirs=[upstream_index],
+        cache_dir=ROOT / "out" / "uv-cache",
+        source_dir=ROOT / "fixtures" / "packages",
+    )
 
 
 @pytest.fixture(scope="session")
