@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from libfix import advisories as adv
+from libfix import report
 from libfix.detect import detect
 from libfix.fix import fix
 from libfix.ecosystems.pypi import PyPIAdapter
@@ -86,6 +87,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 def cmd_fix(args: argparse.Namespace) -> int:
     a, lock, intent, advisories = _load(args)
     r = fix(lock, intent, advisories, a, OUT, args.max_bump)
+    report_path = report.write(r, args.max_bump, OUT / "report.json")
     console.print(_plans_table(r.plans, f"Fixes (max_bump={args.max_bump})"))
     if not r.resolution.ok:
         console.print(f"[red]Re-resolution with the fixes failed:[/]\n{r.resolution.conflict}")
@@ -97,7 +99,7 @@ def cmd_fix(args: argparse.Namespace) -> int:
     if r.unexpected:
         console.print(f"[red]Moved without being targeted: {', '.join(r.unexpected)}[/]")
     console.print(_findings_table(r.rescan, "Rescan of the new lock (catalog-aware)"))
-    console.print(f"Wrote {OUT / 'constraints.txt'} and {OUT / 'requirements.fixed.txt'}")
+    console.print(f"Wrote {report_path}, {OUT}/constraints.txt and {OUT}/requirements.fixed.txt")
     return 0 if r.ok else 2
 
 

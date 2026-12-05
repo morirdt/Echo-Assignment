@@ -1,11 +1,13 @@
 """Checkpoint D: `fix` executes every plan, then re-resolves and rescans the result (§7.6)."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from libfix.advisories import load_fixture_advisories
 from libfix.ecosystems.pypi import PyPIAdapter
+from libfix import report
 from libfix.fix import fix
 
 pytestmark = pytest.mark.e2e
@@ -64,3 +66,24 @@ def test_deliverables_written(result):
     assert (out / "constraints.txt").read_text().splitlines() == r.constraints
     assert "acme-urlparse==1.0.4" in r.constraints  # transitive fix ships as a constraint
     assert "acme-pathsafe==1.4.2+echo.1" in (out / "requirements.fixed.txt").read_text()
+
+
+def test_report_matches_contract(result):
+    """out/report.json (CLAUDE.md §9): one record per package × advisory, required fields first."""
+    r, out = result
+    doc = json.loads(report.write(r, "minor", out / "report.json").read_text())
+
+    assert doc["summary"] == {"bump": 2, "backport": 2, "unresolved": 1, "needs_human": 0}
+    assert doc["synthetic_advisories"] is True and doc["policy"] == {"max_bump": "minor"}
+    rec = {x["package"]: x for x in doc["results"]}
+    assert list(rec["acme-pathsafe"])[:6] == [
+        "package", "purl", "original_version", "cve", "resolution_type", "resulting_version",
+    ]
+    pathsafe = rec["acme-pathsafe"]
+    assert pathsafe["resulting_version"] == "1.4.2+echo.1"
+    assert pathsafe["artifact"]["exploit_before"] == "fail"
+    assert pathsafe["artifact"]["patch"] == "fixtures/patches/CVE-2099-0003.patch"
+    assert rec["acme-yaml"]["artifact"] is None  # a bump builds nothing
+    assert rec["acme-crypto-lite"]["resulting_version"] is None
+    assert doc["lock_diff"]["acme-yaml"] == ["1.2.0", "1.2.3"]
+    assert doc["verification"]["still_open"] == ["CVE-2099-0005"]

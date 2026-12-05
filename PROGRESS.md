@@ -17,11 +17,11 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **C (backport)** ✅. Working on **D**: catalog-aware `detect` and the
-  `fix` command are done; `report.py` (`out/report.json`) and `demo` are left.
-- **Tests:** 48 passed, 0 failed (`tests/test_fix.py` adds 4 e2e tests; the suite takes ~8s).
-- **`src/` size:** ~1,100 lines in total, about two thirds code. Over the ~800 budget;
-  `report.py` should mostly turn `FixResult` into JSON, and `demo` should be a thin wrapper.
+- **Checkpoint reached:** **C (backport)** ✅. Working on **D**: catalog-aware `detect`, the `fix`
+  command and `out/report.json` are done; only `demo` is left.
+- **Tests:** 49 passed, 0 failed (~6s).
+- **`src/` size:** ~1,170 lines in total, about two thirds code. Over the ~800 budget; `demo`
+  should be a thin wrapper around `fix`.
 - **Docs:** `docs/COMMANDS.md` explains each command step by step. Update its `demo` section
   once `demo` exists.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
@@ -37,6 +37,8 @@ done, and what is next.
     the upstream versions. Reusing a catalog build that fixes the same advisories would be better.
     `demo` wipes `out/` first, so the presentation isn't affected.
   - `--live` is accepted by the CLI but does nothing yet (stretch goal).
+  - In `report.json`, `patch_sha256` hashes all of a package's patches together, while each record
+    names only its own advisory's patch. They agree in the fixtures (one patch per package).
 
 ---
 
@@ -172,8 +174,10 @@ Goal: `libfix demo` runs clean from scratch (CLAUDE.md §7.6, §8, §9).
       (otherwise every package looks unfixable).
 - [x] Fixed `build` running uv with `cwd=src` (broke with the CLI's relative `out/`).
 - [x] `tests/test_fix.py`: executed plans, only targets move, rescan, deliverables written.
-- [ ] **(you)** `report.py`: write `out/report.json` per §9 (one record per package × advisory,
-      plus `lock_diff` and `summary`). Most of it is already in `FixResult`.
+- [x] `report.py` (written by Claude at your request): `out/report.json` per §9, built from
+      `FixResult`, written by `fix` (also when re-resolution fails). Adds a `verification` section
+      beyond §9: resolve ok, unexpected changes, CVEs still open, CVEs fixed by Echo (with VEX).
+      The terminal tables stay in the CLI.
 - [ ] **(you)** `demo` command: wipe `out/` including `uv-cache`, build the upstream index
       (`scripts/build_upstream_index.build_all`), run `fix`, print a summary. Exit codes 0/2.
 
@@ -209,3 +213,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Formatted the repo with ruff at line length 100 (formatting-only commit). Checkpoint C adapter methods done; pathsafe and template backports verified by hand.
 - 2026-12-05: Checkpoint C reached. Catalog, VEX, `backport.py` and its e2e tests written by Claude at Mori's request. Both backports verified (exploit fail → pass, reproducible, metadata unchanged). 43 tests pass.
 - 2026-12-05: Checkpoint D in progress. Catalog-aware `detect`, the `fix` command and its e2e tests written by Claude at Mori's request; `libfix fix` gives 2 bumps, 2 backports, crypto-lite unresolved, only targets in the lock diff. Added the index check and `docs/COMMANDS.md`. 48 tests pass.
+- 2026-12-05: `report.py` written by Claude at Mori's request; `fix` writes `out/report.json` (summary bump 2, backport 2, unresolved 1). 49 tests pass. Only `demo` left in D.
