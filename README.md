@@ -118,9 +118,16 @@ fetching, patching, building, wheel metadata and the exploit test runner. The co
 ranges, detection, planner, backport orchestration, catalog, VEX, report, CLI) only talks to the
 `EcosystemAdapter` protocol in `ecosystems/base.py`.
 
-Adding **npm** means writing `ecosystems/npm.py`: semver ordering, `package-lock.json`,
-`npm install --package-lock-only` as the resolver, and a `-echo.N` style version scheme. Maven and
-Go follow the same pattern. The core doesn't change.
+Adding **npm** means writing `ecosystems/npm.py`: semver ordering, `package-lock.json`, and
+`npm install --package-lock-only` as the resolver. Maven and Go follow the same pattern. The core
+doesn't change.
+
+The one real decision per ecosystem is the **Echo version scheme**, and it's still open for npm.
+Semver has no equivalent of `+echo.N`. Build metadata (`1.4.2+echo.1`) is ignored when versions
+are compared, so a pin accepts it but can't tell it apart from upstream `1.4.2`, and it ranks no
+higher. A pre-release (`1.4.2-echo.1`) sorts *below* `1.4.2` and isn't matched by ordinary ranges.
+PEP 440's local label gets both properties at once: existing pins accept it, and it ranks above
+the upstream release.
 
 ### In production
 
