@@ -36,9 +36,7 @@ class Advisory:
     @property
     def cve(self) -> str:
         """Prefer a CVE-* id for reporting, fall back to the OSV/GHSA id."""
-        return next(
-            (a for a in [self.id, *self.aliases] if a.startswith("CVE-")), self.id
-        )
+        return next((a for a in [self.id, *self.aliases] if a.startswith("CVE-")), self.id)
 
 
 @dataclass

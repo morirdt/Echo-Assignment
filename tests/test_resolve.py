@@ -1,4 +1,5 @@
 """Checkpoint 1: the real resolver works against the fixture universe."""
+
 import pytest
 
 pytestmark = pytest.mark.e2e

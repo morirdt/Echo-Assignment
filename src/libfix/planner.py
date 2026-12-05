@@ -55,7 +55,8 @@ def plan(
         if not result.ok:
             evidence["relaxed"] = {"ok": False, "conflict": _trim(result.conflict)}
             return _backport(
-                finding, evidence,
+                finding,
+                evidence,
                 f"bump to {target} is unsatisfiable: {_trim(result.conflict, 1)}",
             )
     cascade = cascade_diff(lock, result.pins)
@@ -66,19 +67,20 @@ def plan(
     over = [
         f"{n} {old}→{new} ({kind})"
         for n, (old, new) in cascade.items()
-        if old and new
-        and BUMP_ORDER[kind := adapter.bump_kind(old, new)] > BUMP_ORDER[max_bump]
+        if old and new and BUMP_ORDER[kind := adapter.bump_kind(old, new)] > BUMP_ORDER[max_bump]
     ]
     others_over = [o for o in over if not o.startswith(f"{name} ")]
     if others_over:
         return _backport(
-            finding, evidence,
+            finding,
+            evidence,
             f"bump to {target} requires cascade {', '.join(others_over)}; "
             f"rejected by policy max_bump={max_bump}",
         )
     if over:
         return _backport(
-            finding, evidence,
+            finding,
+            evidence,
             f"policy: fix only in a {adapter.bump_kind(current, target)} ({current} → {target}); "
             f"resolver accepts it, max_bump={max_bump} does not",
         )
@@ -86,7 +88,9 @@ def plan(
     moved = {n: v for n, v in cascade.items() if n != name}
     reason = f"least upgrade that fixes all advisories ({current} → {target})"
     if moved:
-        reason += f"; cascade within policy: {', '.join(f'{n} {o}→{w}' for n, (o, w) in moved.items())}"
+        reason += (
+            f"; cascade within policy: {', '.join(f'{n} {o}→{w}' for n, (o, w) in moved.items())}"
+        )
     if not finding.direct:
         reason += f"; transitive: ship as constraint `{want}`, not a new top-level requirement"
     return Plan(finding, "bump", target, reason, evidence)
@@ -96,8 +100,9 @@ def _backport(finding: Finding, evidence: dict, why: str) -> Plan:
     """Backport if every open advisory has a fix patch; otherwise a human has to look."""
     missing = [a.id for a in finding.advisories if not a.fix_patch]
     if missing:
-        return Plan(finding, "needs_human", None,
-                    f"{why}; no fix patch for {', '.join(missing)}", evidence)
+        return Plan(
+            finding, "needs_human", None, f"{why}; no fix patch for {', '.join(missing)}", evidence
+        )
     return Plan(finding, "backport", None, why, evidence)
 
 

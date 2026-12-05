@@ -20,12 +20,8 @@ class PyPIAdapter:
     name = "PyPI"
 
     def __init__(self, index_dirs: list[Path], cache_dir: Path) -> None:
-        self.index_dirs = (
-            index_dirs  # find-links dirs: upstream first, then the Echo index
-        )
-        self.cache_dir = (
-            cache_dir  # dedicated uv cache: avoids stale wheels after rebuilds
-        )
+        self.index_dirs = index_dirs  # find-links dirs: upstream first, then the Echo index
+        self.cache_dir = cache_dir  # dedicated uv cache: avoids stale wheels after rebuilds
 
     # --- identity & ordering -------------------------------------------------------------
     def normalize_name(self, name: str) -> str:
@@ -110,9 +106,7 @@ class PyPIAdapter:
                 if d.is_dir():
                     cmd += ["--find-links", str(d)]
             env = {**os.environ, "UV_CACHE_DIR": str(self.cache_dir)}
-            p = subprocess.run(
-                cmd, check=False, capture_output=True, text=True, env=env
-            )
+            p = subprocess.run(cmd, check=False, capture_output=True, text=True, env=env)
             if p.returncode != 0:
                 return Resolution(ok=False, conflict=_trim(p.stderr))
             return Resolution(ok=True, pins=self.read_lock(t / "resolved.txt"))
@@ -139,7 +133,5 @@ class PyPIAdapter:
 
 def _trim(stderr: str, max_lines: int = 8) -> str:
     """Keep the resolver's explanation, drop hints/noise."""
-    lines = [
-        ln.rstrip() for ln in stderr.splitlines() if ln.strip() and "hint:" not in ln
-    ]
+    lines = [ln.rstrip() for ln in stderr.splitlines() if ln.strip() and "hint:" not in ln]
     return "\n".join(lines[:max_lines])

@@ -1,4 +1,5 @@
 """libfix CLI: scan | plan | fix | demo."""
+
 from __future__ import annotations
 
 import argparse
@@ -18,8 +19,9 @@ console = Console()
 
 
 def make_adapter() -> PyPIAdapter:
-    return PyPIAdapter(index_dirs=[OUT / "index" / "upstream", OUT / "echo-index"],
-                       cache_dir=OUT / "uv-cache")
+    return PyPIAdapter(
+        index_dirs=[OUT / "index" / "upstream", OUT / "echo-index"], cache_dir=OUT / "uv-cache"
+    )
 
 
 def _load(args: argparse.Namespace):
@@ -33,8 +35,12 @@ def cmd_scan(args: argparse.Namespace) -> int:
     _, _, _, findings = _load(args)
     t = Table("package", "version", "advisories", "direct", title="Findings (SYNTHETIC advisories)")
     for f in findings:
-        t.add_row(f.package.name, f.package.version,
-                  ", ".join(x.cve for x in f.advisories), "yes" if f.direct else "transitive")
+        t.add_row(
+            f.package.name,
+            f.package.version,
+            ", ".join(x.cve for x in f.advisories),
+            "yes" if f.direct else "transitive",
+        )
     console.print(t)
     return 0
 
@@ -42,12 +48,22 @@ def cmd_scan(args: argparse.Namespace) -> int:
 def cmd_plan(args: argparse.Namespace) -> int:
     a, lock, intent, findings = _load(args)
     plans = [plan(f, lock, intent, a, args.max_bump) for f in findings]
-    t = Table("package", "original → target", "CVE", "type", "reason",
-              title=f"Plans (max_bump={args.max_bump})")
+    t = Table(
+        "package",
+        "original → target",
+        "CVE",
+        "type",
+        "reason",
+        title=f"Plans (max_bump={args.max_bump})",
+    )
     for p in plans:
-        t.add_row(p.finding.package.name,
-                  f"{p.finding.package.version} → {p.target_version or '–'}",
-                  ", ".join(x.cve for x in p.finding.advisories), p.resolution, p.reason)
+        t.add_row(
+            p.finding.package.name,
+            f"{p.finding.package.version} → {p.target_version or '–'}",
+            ", ".join(x.cve for x in p.finding.advisories),
+            p.resolution,
+            p.reason,
+        )
     console.print(t)
     return 2 if any(p.resolution in ("unresolved", "needs_human") for p in plans) else 0
 

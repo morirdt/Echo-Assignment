@@ -36,9 +36,7 @@ def detect(
         if open_advisories:
             findings.append(
                 Finding(
-                    package=PackageRef(
-                        ecosystem=adapter.name, name=name, version=version
-                    ),
+                    package=PackageRef(ecosystem=adapter.name, name=name, version=version),
                     advisories=open_advisories,
                     direct=name in direct_names,
                 )

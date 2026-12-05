@@ -1,4 +1,5 @@
 """CLAUDE.md §5: the acceptance table (yours to make green). Checkpoints A and B."""
+
 from pathlib import Path
 
 import pytest
@@ -14,21 +15,33 @@ ADVISORIES = Path(__file__).resolve().parent.parent / "fixtures" / "advisories"
 @pytest.fixture(scope="module")
 def findings(adapter, scenario):
     lock, intent = scenario
-    return {f.package.name: f for f in detect(lock, intent, load_fixture_advisories(ADVISORIES, adapter), adapter)}
+    return {
+        f.package.name: f
+        for f in detect(lock, intent, load_fixture_advisories(ADVISORIES, adapter), adapter)
+    }
 
 
 def test_checkpoint_a_five_findings(findings):
-    assert set(findings) == {"acme-yaml", "acme-urlparse", "acme-pathsafe", "acme-template", "acme-crypto-lite"}
+    assert set(findings) == {
+        "acme-yaml",
+        "acme-urlparse",
+        "acme-pathsafe",
+        "acme-template",
+        "acme-crypto-lite",
+    }
     assert findings["acme-yaml"].direct and not findings["acme-urlparse"].direct
 
 
-@pytest.mark.parametrize("pkg,resolution,target", [
-    ("acme-yaml", "bump", "1.2.3"),            # least upgrade, not latest
-    ("acme-urlparse", "bump", "1.0.4"),        # transitive -> constraint
-    ("acme-pathsafe", "backport", None),       # strict UNSAT, relaxed cascade is major
-    ("acme-template", "backport", None),       # resolver OK, policy says no
-    ("acme-crypto-lite", "unresolved", None),  # no upstream fix
-])
+@pytest.mark.parametrize(
+    "pkg,resolution,target",
+    [
+        ("acme-yaml", "bump", "1.2.3"),  # least upgrade, not latest
+        ("acme-urlparse", "bump", "1.0.4"),  # transitive -> constraint
+        ("acme-pathsafe", "backport", None),  # strict UNSAT, relaxed cascade is major
+        ("acme-template", "backport", None),  # resolver OK, policy says no
+        ("acme-crypto-lite", "unresolved", None),  # no upstream fix
+    ],
+)
 def test_checkpoint_b_plans(adapter, scenario, findings, pkg, resolution, target):
     lock, intent = scenario
     p = plan(findings[pkg], lock, intent, adapter, max_bump="minor")

@@ -13,9 +13,7 @@ from libfix.ecosystems.base import EcosystemAdapter
 from libfix.models import Advisory
 
 
-def load_fixture_advisories(
-    directory: Path, adapter: EcosystemAdapter
-) -> list[Advisory]:
+def load_fixture_advisories(directory: Path, adapter: EcosystemAdapter) -> list[Advisory]:
     """One Advisory per (OSV record, affected package) in this adapter's ecosystem.
 
     GIT ranges are ignored on purpose: we only reason about published versions.
@@ -32,11 +30,7 @@ def load_fixture_advisories(
                     id=rec["id"],
                     aliases=rec.get("aliases", []),
                     package=adapter.normalize_name(aff["package"]["name"]),
-                    ranges=[
-                        r["events"]
-                        for r in aff.get("ranges", [])
-                        if r["type"] == "ECOSYSTEM"
-                    ],
+                    ranges=[r["events"] for r in aff.get("ranges", []) if r["type"] == "ECOSYSTEM"],
                     versions=aff.get("versions", []),
                     fix_patch=ds.get("fix_patch"),
                     exploit_test=ds.get("exploit_test"),
@@ -49,9 +43,7 @@ def load_fixture_advisories(
 EVENT_ORDER = {"introduced": 0, "last_affected": 1, "fixed": 2, "limit": 3}
 
 
-def sort_events(
-    events: list[dict[str, str]], adapter: EcosystemAdapter
-) -> list[dict[str, str]]:
+def sort_events(events: list[dict[str, str]], adapter: EcosystemAdapter) -> list[dict[str, str]]:
     """Order a range's OSV events by the version each one carries.
 
     Every event has exactly one key (`introduced`, `fixed`, `last_affected`, or `limit`), so
@@ -103,10 +95,7 @@ def is_affected(version: str, advisory: Advisory, adapter: EcosystemAdapter) -> 
     """
 
     return (
-        any(
-            version_in_range(version, range_events, adapter)
-            for range_events in advisory.ranges
-        )
+        any(version_in_range(version, range_events, adapter) for range_events in advisory.ranges)
         or version in advisory.versions
     )
 

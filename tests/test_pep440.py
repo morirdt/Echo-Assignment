@@ -1,4 +1,5 @@
 """CLAUDE.md §7.7: the PEP 440 facts the backport design relies on. These test `packaging` itself."""
+
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
