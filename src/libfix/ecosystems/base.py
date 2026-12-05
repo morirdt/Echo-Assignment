@@ -14,6 +14,7 @@ from libfix.models import PatchResult, Resolution
 
 class EcosystemAdapter(Protocol):
     name: str  # OSV ecosystem string, e.g. "PyPI"
+    source_date_epoch: str  # fixed build timestamp (reproducible builds), Unix seconds
 
     def normalize_name(self, name: str) -> str: ...
     def parse_version(self, v: str) -> Any: ...  # totally ordered, comparable object
@@ -22,6 +23,7 @@ class EcosystemAdapter(Protocol):
     def read_lock(self, path: Path) -> dict[str, str]: ...  # name -> version
     def read_intent(self, path: Path) -> list[str]: ...  # raw requirement strings
     def available_versions(self, name: str) -> list[str]: ...
+    def find_artifact(self, name: str, version: str) -> Path: ...  # the published build
     def resolve(
         self,
         intent: list[str],

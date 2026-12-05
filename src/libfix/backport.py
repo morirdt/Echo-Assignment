@@ -1,0 +1,92 @@
+"""Backport: apply the upstream fix to the pinned version and publish it as an Echo artifact.
+
+Every step goes through the adapter; this module only orders the steps and checks the evidence:
+the patch applies, the build is reproducible, the dependency metadata is unchanged (so nobody's
+resolution changes), and the exploit test fails before and passes after.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+from libfix import catalog, vex
+from libfix.ecosystems.base import EcosystemAdapter
+from libfix.models import Artifact, PackageRef, Plan
+
+
+def backport(plan: Plan, adapter: EcosystemAdapter, out: Path) -> Artifact | Plan:
+    """Build, verify and publish a backport for a `backport` plan.
+
+    Returns the published Artifact, or the plan changed to `needs_human` when a patch doesn't
+    apply or the exploit test still fails after patching. Raises if the dependency metadata
+    changed: that would be a bug in the patch, never something to publish.
+    """
+    f = plan.finding
+    name, base = f.package.name, f.package.version
+    work = out / "work" / f"{name}-{base}"
+    src = adapter.fetch_source(name, base, work / "src")
+
+    patches = [Path(a.fix_patch) for a in f.advisories if a.fix_patch]
+    for patch in patches:
+        if not (result := adapter.apply_patch(src, patch)).ok:
+            return _needs_human(plan, f"patch {patch.name} does not apply: {result.detail}")
+
+    n = catalog.next_n(out / "catalog.json", name, base)
+    version = adapter.set_backport_version(src, base, n)
+    wheel, rebuild = (adapter.build(src, _empty(work / d)) for d in ("build1", "build2"))
+
+    upstream = adapter.find_artifact(name, base)
+    if adapter.read_dependency_metadata(upstream) != adapter.read_dependency_metadata(wheel):
+        raise RuntimeError(f"{name} {version}: dependency metadata changed; refusing to publish")
+
+    tests = [Path(a.exploit_test) for a in f.advisories if a.exploit_test]
+    before, after = (_exploit(adapter, w, tests) for w in (upstream, wheel))
+    if after == "fail":
+        return _needs_human(plan, f"patched {version} still fails its exploit test")
+
+    published = out / "echo-index" / wheel.name
+    published.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(wheel, published)
+    epoch = int(adapter.source_date_epoch)
+    artifact = Artifact(
+        package=PackageRef(f.package.ecosystem, name, version),
+        base_version=base,
+        fixes=[a.id for a in f.advisories],
+        path=str(published),
+        patch_sha256=hashlib.sha256(b"".join(p.read_bytes() for p in patches)).hexdigest(),
+        artifact_sha256=_sha256(wheel),
+        reproducible=_sha256(wheel) == _sha256(rebuild),
+        metadata_invariant=True,  # checked above; a mismatch raises
+        exploit_before=before,
+        exploit_after=after,
+        built_at=datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    catalog.append(out / "catalog.json", artifact, n)
+    vex.write(artifact, out / "vex")
+    return artifact
+
+
+def _exploit(adapter: EcosystemAdapter, wheel: Path, tests: list[Path]) -> str:
+    """'pass' if every exploit test passes against `wheel`, 'fail' if any fails, else 'skipped'."""
+    if not tests:
+        return "skipped"
+    return "pass" if all(adapter.run_exploit_test(wheel, t) for t in tests) else "fail"
+
+
+def _needs_human(plan: Plan, why: str) -> Plan:
+    return replace(plan, resolution="needs_human", reason=why)
+
+
+def _empty(d: Path) -> Path:
+    """`d` as a fresh, empty directory (a build expects to find exactly one wheel in it)."""
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    return d
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()

@@ -25,6 +25,7 @@ class PyPIAdapter:
     """EcosystemAdapter for PyPI: PEP 440 versions, PEP 503 names, `uv` as the resolver."""
 
     name = "PyPI"
+    source_date_epoch = SOURCE_DATE_EPOCH  # fixed build timestamp, for reproducible wheels
 
     def __init__(self, index_dirs: list[Path], cache_dir: Path, source_dir: Path) -> None:
         self.index_dirs = index_dirs  # find-links dirs: upstream first, then the Echo index
@@ -76,13 +77,24 @@ class PyPIAdapter:
 
     def available_versions(self, name: str) -> list[str]:
         """Versions on the configured indexes, from wheel filenames ({dist}-{ver}-...whl)."""
-        found = set()
+        return sorted({ver for _, ver in self._wheels(name)}, key=Version)
+
+    def find_artifact(self, name: str, version: str) -> Path:
+        """The wheel for exactly `name` `version` on the configured indexes."""
+        for whl, ver in self._wheels(name):
+            if ver == version:
+                return whl
+        raise FileNotFoundError(f"no wheel for {name} {version} in {self.index_dirs}")
+
+    def _wheels(self, name: str) -> list[tuple[Path, str]]:
+        """(wheel path, version) for every wheel of `name` across the index dirs, in order."""
+        found = []
         for d in self.index_dirs:
-            for whl in d.glob("*.whl") if d.is_dir() else []:
+            for whl in sorted(d.glob("*.whl")) if d.is_dir() else []:
                 dist, ver = whl.name.split("-")[:2]
                 if self.normalize_name(dist) == self.normalize_name(name):
-                    found.add(ver)
-        return sorted(found, key=Version)
+                    found.append((whl, ver))
+        return found
 
     # --- resolution ----------------------------------------------------------------------
     def resolve(

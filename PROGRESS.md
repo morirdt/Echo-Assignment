@@ -17,13 +17,11 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **B (plan)** ✅. Working on **C (backport)**: the six adapter methods
-  are done and checked by hand (pathsafe and template: exploit fails before, passes after;
-  double build is byte-identical; metadata unchanged). Next: `catalog.py`, `vex.py`, `backport.py`.
-- **Tests:** 39 passed, 0 failed. No automated test covers the backport steps yet.
-- **`src/` size:** ~780 lines (budget ~800). Most of the growth is docstrings and ruff's
-  one-argument-per-line wrapping, but C's core and D still have to fit: keep them lean, and
-  treat the budget as a guide rather than a hard limit.
+- **Checkpoint reached:** **C (backport)** ✅. Next: **D (verify + report + demo)**.
+- **Tests:** 43 passed, 0 failed (`tests/test_backport.py` adds 4 e2e tests, ~4s).
+- **`src/` size:** ~970 lines in total, ~650 of them code (the rest is docstrings and comments).
+  Over the ~800 budget by total, under it by code. D should reuse what exists rather than add
+  much.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
@@ -32,6 +30,9 @@ done, and what is next.
     would appear twice. The fixtures don't trigger it.
   - CLAUDE.md §7.3 still describes checking policy before resolving; the code resolves first
     (see Checkpoint B). Update §7.3 to match before the presentation.
+  - `PackageRef.purl` doesn't percent-encode the version (`1.4.2+echo.1`, not `1.4.2%2Becho.1`).
+    The purl spec probably requires encoding `+`; if so, a scanner building encoded purls wouldn't
+    match our VEX `@id`. Check the spec, then fix it in `models.py` or note it in the README.
 
 ---
 
@@ -110,7 +111,7 @@ crypto-lite unresolved), and `uv run libfix plan` exits 2 because of crypto-lite
 
 ---
 
-## Checkpoint C: Backport (you, ~45m) (in progress)
+## Checkpoint C: Backport ✅ (~45m)
 
 Goal: `1.4.2+echo.1` exists and both checks pass. The steps follow CLAUDE.md §7.5.
 
@@ -131,14 +132,18 @@ Adapter (`ecosystems/pypi.py`): ✅ all six done. The adapter now takes `source_
       fully offline), and the test runs from a temp copy. Exit 0 → True, 1 → False, anything else
       raises (the test couldn't run, which isn't evidence either way).
 
-Core:
-- [ ] **(you)** `backport.py`: orchestrate fetch → apply (fail → `needs_human`) → version
-      (N = 1 + max N in the catalog) → build twice and compare sha256 (`reproducible`) →
-      metadata invariant (fail loudly on a mismatch) → exploit before (expect fail) and after
-      (expect pass) → publish to `out/echo-index/` → return an `Artifact`.
-- [ ] **(you)** `catalog.py`: read/append `out/catalog.json`.
-- [ ] **(you)** `vex.py`: write `out/vex/<purl-safe>.openvex.json`, status `fixed`, one statement per advisory.
-- [ ] Tests: a backport e2e test for pathsafe (artifact exists, `metadata_invariant`, before=fail/after=pass).
+Core (written by Claude at your request):
+- [x] Adapter additions: `find_artifact(name, version)` (the upstream wheel, for the "before"
+      checks) and `source_date_epoch` (the fixed build timestamp), both in the Protocol.
+- [x] `backport.py`: fetch → apply (fail → `needs_human`) → N from the catalog → version → build
+      twice into fresh dirs (`reproducible`) → metadata vs the upstream wheel (a mismatch raises)
+      → exploit before/after (still failing after → `needs_human`, nothing published) → publish to
+      `echo-index/` → catalog → VEX. Returns the `Artifact` or the changed plan.
+- [x] `catalog.py`: `load`, `append`, `next_n`, `find` (`find` is for D's rescan). `n` is stored as
+      its own field, so the core never parses `+echo.N`.
+- [x] `vex.py`: `write` and `path_for`; one `fixed` statement per advisory, timestamp = `built_at`.
+- [x] `tests/test_backport.py`: pathsafe and template verified and published; second run gives
+      `+echo.2`; a patch that doesn't apply gives `needs_human` and publishes nothing.
 
 **Done when:** `out/echo-index/acme_pathsafe-1.4.2+echo.1-py3-none-any.whl` and
 `acme_template-3.2.0+echo.1` are built, and both have exploit_before=fail, exploit_after=pass,
@@ -185,3 +190,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Checkpoint A reached. `detect` done (`direct` via the new adapter method `requirement_name`, parsed with `packaging`'s `Requirement`); `read_intent` skips option lines (`-r`, `-e`, ...). Added `tests/test_pypi_adapter.py` and `[tool.ruff] line-length = 100`.
 - 2026-12-05: Checkpoint B reached. Planner written by Claude at Mori's request: resolve first, then policy over the target + cascade. All 39 tests pass; `libfix plan` exits 2.
 - 2026-12-05: Formatted the repo with ruff at line length 100 (formatting-only commit). Checkpoint C adapter methods done; pathsafe and template backports verified by hand.
+- 2026-12-05: Checkpoint C reached. Catalog, VEX, `backport.py` and its e2e tests written by Claude at Mori's request. Both backports verified (exploit fail → pass, reproducible, metadata unchanged). 43 tests pass.
