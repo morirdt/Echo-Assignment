@@ -141,7 +141,7 @@ Go follow the same pattern. The core doesn't change.
 - Scanner integration stops at emitting OpenVEX.
 - Vulnerabilities in the project's own code, and CVEs without an upstream fix, are reported but
   not fixed.
-- `--live` (detection against the real OSV API) is accepted by the CLI but not implemented yet.
+- Advisories come from local OSV fixtures only; querying the real OSV API is not implemented.
 - Running `libfix fix` twice without clearing `out/` builds `+echo.2` instead of reusing
   `+echo.1`; `libfix demo` always starts clean.
 

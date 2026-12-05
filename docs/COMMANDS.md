@@ -19,7 +19,6 @@ Run them from the repo root (`uv run libfix …`): paths such as `out/` and `fix
 | `--intent` | `fixtures/scenario/requirements.in` | What the project asks for (top-level requirements) |
 | `--lock` | `fixtures/scenario/requirements.txt` | What's installed: every package pinned with `==` |
 | `--max-bump` | `minor` | The largest upgrade policy allows (`plan` and `fix` only) |
-| `--live` | off | Accepted but **not implemented yet** (stretch goal: real OSV advisories) |
 
 **Before anything runs**, the CLI checks that the upstream package index (`out/index/upstream/`)
 holds wheels. Without it, every package would look unfixable, so the command stops and says how

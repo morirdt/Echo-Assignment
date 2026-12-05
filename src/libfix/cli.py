@@ -141,7 +141,6 @@ def main(argv: list[str] | None = None) -> int:
         s = sub.add_parser(name)
         s.add_argument("--intent", type=Path, default=FIXTURES / "scenario" / "requirements.in")
         s.add_argument("--lock", type=Path, default=FIXTURES / "scenario" / "requirements.txt")
-        s.add_argument("--live", action="store_true", help="detection against real OSV (stretch)")
         if name != "scan":
             s.add_argument("--max-bump", choices=["patch", "minor", "major"], default="minor")
     sub.add_parser("demo")

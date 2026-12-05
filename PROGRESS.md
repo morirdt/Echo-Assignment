@@ -17,14 +17,17 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **D (verify + report + demo)** ✅. `rm -rf out && uv run libfix demo`
-  runs offline in ~4s and is deterministic (two runs give byte-identical report, catalog and
-  VEX). Next: **README** (Checkpoint 6), then a fresh-clone test.
+- **Checkpoint reached:** **D** ✅ and **E (README)** ✅. The core prototype is complete.
+  `rm -rf out && uv run libfix demo` runs offline in ~4s and is deterministic.
+- **Fresh-clone test:** passed (2026-12-05). A clean clone set up exactly as the README says runs
+  `demo` and all 49 tests; its `report.json` and Echo wheels are byte-identical to the working
+  copy's, so the builds are reproducible across directories.
 - **Tests:** 49 passed, 0 failed (~6s).
-- **`src/` size:** ~1,170 lines in total, about two thirds code. Over the ~800 budget; `demo`
-  should be a thin wrapper around `fix`.
-- **Docs:** `docs/COMMANDS.md` explains each command step by step. Update its `demo` section
-  once `demo` exists.
+- **`src/` size:** ~1,200 lines in total, about two thirds code (over the ~800 guide).
+- **Docs:** `README.md` (run instructions, demo output, design notes, non-goals) and
+  `docs/COMMANDS.md` (each command step by step).
+- **Next:** update CLAUDE.md §7.3 to the resolve-first order; decide on `uv.lock` (a fresh clone
+  creates it on the first `uv run`; committing it pins the dev tools); then stretch goals.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
@@ -37,7 +40,6 @@ done, and what is next.
   - Running `fix` twice without clearing `out/` builds `+echo.2`, because the input lock still pins
     the upstream versions. Reusing a catalog build that fixes the same advisories would be better.
     `demo` wipes `out/` first, so the presentation isn't affected.
-  - `--live` is accepted by the CLI but does nothing yet (stretch goal).
   - In `report.json`, `patch_sha256` hashes all of a package's patches together, while each record
     names only its own advisory's patch. They agree in the fixtures (one patch per package).
 
@@ -189,19 +191,21 @@ The re-scan shows only CVE-2099-0005 open.
 
 ---
 
-## Checkpoint 6: README (~10m)
+## Checkpoint E: README ✅ (~10m)
 
-- [ ] Run instructions, sample output, and the synthetic-advisory disclaimer
-- [ ] Design notes: core/adapter split and how npm would plug in, no `--override`, constraints for
+- [x] Run instructions, sample output, and the synthetic-advisory disclaimer
+- [x] Design notes: core/adapter split and how npm would plug in, no `--override`, constraints for
       transitive fixes, why the local label `+echo.N` works (§7.7), the reason for VEX, the
       proxy-index note (dependency confusion), PyPI refusing local versions, non-goals (§12)
+- [x] Fresh-clone test: setup as documented, `demo`, tests; output identical to the working copy
 
 ---
 
 ## Stretch (in order, only if time remains)
 
 - [ ] Scenario 6: a patch with context drift → `needs_human`, with the `git apply` error as the reason
-- [ ] `--live` detection against the OSV API (`querybatch` + `vulns/{id}`)
+- [ ] `--live` detection against the OSV API (`querybatch` + `vulns/{id}`). The flag was removed
+      from the CLI until this exists; add it back with the implementation.
 - [ ] Live bump planning against real PyPI
 
 ---
@@ -218,3 +222,5 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Checkpoint D in progress. Catalog-aware `detect`, the `fix` command and its e2e tests written by Claude at Mori's request; `libfix fix` gives 2 bumps, 2 backports, crypto-lite unresolved, only targets in the lock diff. Added the index check and `docs/COMMANDS.md`. 48 tests pass.
 - 2026-12-05: `report.py` written by Claude at Mori's request; `fix` writes `out/report.json` (summary bump 2, backport 2, unresolved 1). 49 tests pass. Only `demo` left in D.
 - 2026-12-05: Checkpoint D reached. `demo` written by Claude at Mori's request: bump 2, backport 2, unresolved 1, exit 2; only CVE-2099-0005 open after the fix. `docs/COMMANDS.md` updated.
+- 2026-12-05: Removed the unimplemented `--live` flag from the CLI, docs and README; the stretch item stays.
+- 2026-12-05: README written by Claude at Mori's request (Checkpoint E). Fresh-clone test passed: same results, byte-identical report and wheels.
