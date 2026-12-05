@@ -65,3 +65,22 @@ def test_patch_that_does_not_apply_needs_a_human(adapter, plans, tmp_path):
     assert "does not apply" in result.reason
     assert not (tmp_path / "echo-index").exists()  # nothing published
     assert not (tmp_path / "catalog.json").exists()
+
+
+def test_detect_is_catalog_aware(adapter, scenario, plans, tmp_path):
+    """After a backport, the Echo build is fixed (cited by VEX), though a naive scanner flags it."""
+    art = backport(plans["acme-pathsafe"], adapter, tmp_path)
+    lock, intent = scenario
+    after = {**lock, "acme-pathsafe": art.package.version}  # 1.4.2+echo.1 installed
+    advisories = load_fixture_advisories(ADVISORIES, adapter)
+    catalog = tmp_path / "catalog.json"
+    found = {f.package.name: f for f in detect(after, intent, advisories, adapter, catalog)}
+
+    echo = found["acme-pathsafe"]  # still listed: its version is inside the range (< 2.0.1)
+    assert echo.status == "fixed_by_echo" and echo.advisories == []
+    assert list(echo.fixed_by_echo) == ["CVE-2099-0003"]
+    assert Path(echo.fixed_by_echo["CVE-2099-0003"]).is_file()  # the VEX document it cites
+    # without the catalog, the same lock looks vulnerable: the naive scanner's view
+    naive = {f.package.name: f for f in detect(after, intent, advisories, adapter)}
+    assert naive["acme-pathsafe"].status == "vulnerable"
+    assert found["acme-yaml"].status == "vulnerable"  # untouched packages are unaffected

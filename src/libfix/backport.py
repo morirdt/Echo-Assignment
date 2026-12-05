@@ -52,8 +52,9 @@ def backport(plan: Plan, adapter: EcosystemAdapter, out: Path) -> Artifact | Pla
     published.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(wheel, published)
     epoch = int(adapter.source_date_epoch)
+    ref = PackageRef(f.package.ecosystem, name, version)
     artifact = Artifact(
-        package=PackageRef(f.package.ecosystem, name, version),
+        package=ref,
         base_version=base,
         fixes=[a.id for a in f.advisories],
         path=str(published),
@@ -64,9 +65,10 @@ def backport(plan: Plan, adapter: EcosystemAdapter, out: Path) -> Artifact | Pla
         exploit_before=before,
         exploit_after=after,
         built_at=datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        vex=str(vex.path_for(ref.purl, out / "vex")),
     )
-    catalog.append(out / "catalog.json", artifact, n)
     vex.write(artifact, out / "vex")
+    catalog.append(out / "catalog.json", artifact, n)
     return artifact
 
 

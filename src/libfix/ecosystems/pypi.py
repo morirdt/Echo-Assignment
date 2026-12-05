@@ -239,7 +239,7 @@ class PyPIAdapter:
             "SOURCE_DATE_EPOCH": SOURCE_DATE_EPOCH,
             "UV_CACHE_DIR": str(self.cache_dir),
         }
-        p = subprocess.run(cmd, cwd=src, check=False, capture_output=True, text=True, env=env)
+        p = subprocess.run(cmd, check=False, capture_output=True, text=True, env=env)
         if p.returncode != 0:
             raise RuntimeError(f"wheel build failed: {p.stderr}")
         whls = list(out.glob("*.whl"))

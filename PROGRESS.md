@@ -17,22 +17,26 @@ done, and what is next.
 ## Current state (update this section)
 
 - **As of:** 2026-12-05
-- **Checkpoint reached:** **C (backport)** ✅. Next: **D (verify + report + demo)**.
-- **Tests:** 43 passed, 0 failed (`tests/test_backport.py` adds 4 e2e tests, ~4s).
-- **`src/` size:** ~970 lines in total, ~650 of them code (the rest is docstrings and comments).
-  Over the ~800 budget by total, under it by code. D should reuse what exists rather than add
-  much.
+- **Checkpoint reached:** **C (backport)** ✅. Working on **D**: catalog-aware `detect` and the
+  `fix` command are done; `report.py` (`out/report.json`) and `demo` are left.
+- **Tests:** 48 passed, 0 failed (`tests/test_fix.py` adds 4 e2e tests; the suite takes ~8s).
+- **`src/` size:** ~1,100 lines in total, about two thirds code. Over the ~800 budget;
+  `report.py` should mostly turn `FixResult` into JSON, and `demo` should be a thin wrapper.
+- **Docs:** `docs/COMMANDS.md` explains each command step by step. Update its `demo` section
+  once `demo` exists.
 - **Setup on a new machine:** install `uv` (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then
   `uv venv --python 3.12 && uv pip install -e '.[dev]' && uv run python scripts/build_upstream_index.py`.
   Dependencies live in `pyproject.toml` only. No `requirements*.txt` files are needed.
 - **Known issues (minor):**
-  - `detect` doesn't dedupe advisory ids, so if one OSV record lists a package twice, that CVE
-    would appear twice. The fixtures don't trigger it.
   - CLAUDE.md §7.3 still describes checking policy before resolving; the code resolves first
     (see Checkpoint B). Update §7.3 to match before the presentation.
   - `PackageRef.purl` doesn't percent-encode the version (`1.4.2+echo.1`, not `1.4.2%2Becho.1`).
     The purl spec probably requires encoding `+`; if so, a scanner building encoded purls wouldn't
     match our VEX `@id`. Check the spec, then fix it in `models.py` or note it in the README.
+  - Running `fix` twice without clearing `out/` builds `+echo.2`, because the input lock still pins
+    the upstream versions. Reusing a catalog build that fixes the same advisories would be better.
+    `demo` wipes `out/` first, so the presentation isn't affected.
+  - `--live` is accepted by the CLI but does nothing yet (stretch goal).
 
 ---
 
@@ -151,14 +155,27 @@ and metadata_invariant=true.
 
 ---
 
-## Checkpoint D: Verify + report + demo (you, ~20m)
+## Checkpoint D: Verify + report + demo (you, ~20m) (in progress)
 
 Goal: `libfix demo` runs clean from scratch (CLAUDE.md §7.6, §8, §9).
 
-- [ ] **(you)** `detect` reads the catalog: `status: fixed_by_echo` (citing VEX) next to `naive_scanner: vulnerable`.
-- [ ] **(you)** Post-fix verify: constraints = bump pins + `name==X.Y.Z+echo.N`, re-resolve with both indexes, and print the lock diff. Only the targeted packages should change.
-- [ ] **(you)** `report.py`: write `out/report.json` per §9 (one record per package × advisory, plus `lock_diff` and `summary`) and print a rich table.
-- [ ] **(you)** `cli.py`: the `fix` command (execute plans → verify → report) and the `demo` command (wipe `out/` including `uv-cache`, build the upstream index, run `fix`). Exit codes 0/2.
+- [x] `detect` reads the catalog (written by Claude at your request): advisories an installed
+      Echo build fixes move to `Finding.fixed_by_echo` (id → VEX document); `Finding.status` is
+      `vulnerable` or `fixed_by_echo`. `Artifact.vex` records the VEX path, so the catalog can
+      cite it. `scan` shows a "naive scanner" column next to the status.
+- [x] `fix` command (written by Claude at your request), logic in `src/libfix/fix.py`: plan →
+      backport → constraints → re-resolve with both indexes, **preferring** the old pins (only the
+      targets are constrained) → lock diff (anything untargeted that moves fails the run) →
+      catalog-aware rescan. Writes `out/constraints.txt` and `out/requirements.fixed.txt`.
+      Returns a `FixResult`; exit 0 only if every finding is fixed.
+- [x] `scan`, `plan` and `fix` stop with a clear message when the upstream index is missing
+      (otherwise every package looks unfixable).
+- [x] Fixed `build` running uv with `cwd=src` (broke with the CLI's relative `out/`).
+- [x] `tests/test_fix.py`: executed plans, only targets move, rescan, deliverables written.
+- [ ] **(you)** `report.py`: write `out/report.json` per §9 (one record per package × advisory,
+      plus `lock_diff` and `summary`). Most of it is already in `FixResult`.
+- [ ] **(you)** `demo` command: wipe `out/` including `uv-cache`, build the upstream index
+      (`scripts/build_upstream_index.build_all`), run `fix`, print a summary. Exit codes 0/2.
 
 **Done when:** `rm -rf out && uv run libfix demo` shows bump 2, backport 2, unresolved 1, and exits 2.
 The re-scan shows only CVE-2099-0005 open.
@@ -191,3 +208,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Checkpoint B reached. Planner written by Claude at Mori's request: resolve first, then policy over the target + cascade. All 39 tests pass; `libfix plan` exits 2.
 - 2026-12-05: Formatted the repo with ruff at line length 100 (formatting-only commit). Checkpoint C adapter methods done; pathsafe and template backports verified by hand.
 - 2026-12-05: Checkpoint C reached. Catalog, VEX, `backport.py` and its e2e tests written by Claude at Mori's request. Both backports verified (exploit fail → pass, reproducible, metadata unchanged). 43 tests pass.
+- 2026-12-05: Checkpoint D in progress. Catalog-aware `detect`, the `fix` command and its e2e tests written by Claude at Mori's request; `libfix fix` gives 2 bumps, 2 backports, crypto-lite unresolved, only targets in the lock diff. Added the index check and `docs/COMMANDS.md`. 48 tests pass.

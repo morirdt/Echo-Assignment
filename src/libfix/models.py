@@ -42,8 +42,15 @@ class Advisory:
 @dataclass
 class Finding:
     package: PackageRef
-    advisories: list[Advisory]
+    advisories: list[Advisory]  # open: still to be fixed
     direct: bool  # top-level in the intent file vs transitive
+    # Advisories the installed version is in range for, but an Echo build fixes: id -> VEX document.
+    # A naive range-only scanner still reports these as vulnerable.
+    fixed_by_echo: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def status(self) -> str:
+        return "vulnerable" if self.advisories else "fixed_by_echo"
 
 
 @dataclass
@@ -81,3 +88,4 @@ class Artifact:
     exploit_before: str  # "fail" (vulnerable) | "pass"
     exploit_after: str
     built_at: str  # SOURCE_DATE_EPOCH-derived, not wall clock
+    vex: str = ""  # path of the OpenVEX document that declares the fixes
