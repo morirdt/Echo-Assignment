@@ -84,3 +84,43 @@ def test_detect_is_catalog_aware(adapter, scenario, plans, tmp_path):
     naive = {f.package.name: f for f in detect(after, intent, advisories, adapter)}
     assert naive["acme-pathsafe"].status == "vulnerable"
     assert found["acme-yaml"].status == "vulnerable"  # untouched packages are unaffected
+
+
+def _assert_not_published(result, tmp_path, why):
+    assert result.resolution == "needs_human"
+    assert why in result.reason, result.reason
+    assert not (tmp_path / "echo-index").exists()  # nothing published
+    assert not (tmp_path / "catalog.json").exists()
+    assert not (tmp_path / "vex").exists()
+
+
+def test_changed_dependency_metadata_needs_a_human(adapter, plans, tmp_path, monkeypatch):
+    real = adapter.read_dependency_metadata
+    patched = lambda whl: (
+        {**real(whl), "Requires-Dist": ["evil"]} if "+echo" in whl.name else real(whl)
+    )
+    monkeypatch.setattr(adapter, "read_dependency_metadata", patched)
+    result = backport(plans["acme-pathsafe"], adapter, tmp_path)
+    _assert_not_published(result, tmp_path, "dependency metadata differs")
+
+
+def test_unreproducible_build_needs_a_human(adapter, plans, tmp_path, monkeypatch):
+    real = adapter.build
+
+    def build(src, out):  # the second build differs by one byte
+        whl = real(src, out)
+        if out.name == "build2":
+            whl.write_bytes(whl.read_bytes() + b"\0")
+        return whl
+
+    monkeypatch.setattr(adapter, "build", build)
+    result = backport(plans["acme-pathsafe"], adapter, tmp_path)
+    _assert_not_published(result, tmp_path, "not byte-identical")
+
+
+def test_missing_exploit_test_needs_a_human(adapter, plans, tmp_path):
+    p = plans["acme-pathsafe"]
+    untested = replace(p.finding.advisories[0], exploit_test=None)
+    plan_ = replace(p, finding=replace(p.finding, advisories=[untested]))
+    result = backport(plan_, adapter, tmp_path)
+    _assert_not_published(result, tmp_path, "skipped → skipped")

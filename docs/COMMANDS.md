@@ -115,13 +115,15 @@ Runs the plans, then checks the result with the resolver and a rescan (`fix.fix`
       doesn't apply → `needs_human`, with git's error as the reason;
    3. set the version to `X.Y.Z+echo.N` (a PEP 440 local version label; N = 1 + the highest
       build number in the catalog for that version);
-   4. build the wheel **twice** with a fixed timestamp and compare the hashes (`reproducible`);
-   5. compare the dependency metadata (`Requires-Dist`, `Provides-Extra`, `Requires-Python`)
-      with the upstream wheel; any difference **stops the run**, because it could change
-      someone's resolution;
-   6. run the advisory's exploit test against the upstream wheel (expected to fail: vulnerable)
-      and the new wheel (expected to pass: fixed); still failing after → `needs_human`, nothing
-      published;
+   4. build the wheel **twice** with a fixed timestamp;
+   5. check the three **gates**:
+      - the advisory's exploit test fails on the upstream wheel (vulnerable) and passes on the new
+        one (fixed); no exploit test counts as a failure;
+      - the two builds are byte-identical (`reproducible`);
+      - the dependency metadata (`Requires-Dist`, `Provides-Extra`, `Requires-Python`) matches
+        the upstream wheel, so nobody's resolution can change (`metadata_invariant`);
+
+      any failed gate → `needs_human`, every failed gate listed in the reason, nothing published;
    7. publish: copy the wheel to `out/echo-index/`, write the OpenVEX document to `out/vex/`,
       and add the artifact to `out/catalog.json`.
 4. **Re-resolve** the whole environment with one constraint per fix

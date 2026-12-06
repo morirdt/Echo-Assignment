@@ -23,7 +23,7 @@ Requires [`uv`](https://docs.astral.sh/uv/) and `git` on `PATH`.
 uv venv --python 3.12
 uv pip install -e '.[dev]'
 uv run libfix demo        # from scratch: wipe out/, build the toy index, fix, verify
-uv run pytest -q          # 50 tests, ~7s
+uv run pytest -q          # 53 tests, ~10s
 ```
 
 `libfix demo` takes about 4 seconds, uses no network, and gives the same output every run. The
@@ -63,9 +63,10 @@ Still open after the fix: CVE-2099-0005
 Exit code 2 (something is left for a human)
 ```
 
-Each backport is checked before it's published: the exploit test **fails** on the original wheel
-and **passes** on the backport, two builds are byte-identical, and the dependency metadata is
-unchanged. Output lands in `out/`: `report.json`, `constraints.txt`, `requirements.fixed.txt`,
+Each backport must pass three gates before it's published: the exploit test **fails** on the
+original wheel and **passes** on the backport, two builds are byte-identical, and the dependency
+metadata is unchanged. If any gate fails, the finding becomes `needs_human` and nothing is
+published. Output lands in `out/`: `report.json`, `constraints.txt`, `requirements.fixed.txt`,
 the Echo index (`echo-index/`), `catalog.json`, and one OpenVEX document per backport (`vex/`).
 
 ## Design notes
