@@ -33,9 +33,7 @@ other commands (`scan`, `plan`, `fix`) are explained step by step in
 ## What the demo shows
 
 The scenario: a project asks for six packages (`requirements.in`) and has eight installed
-(`requirements.txt`), with five advisories against them. One installed package, `acme-colors`,
-has no advisories, so it never appears in a finding and stays untouched by the fix. `libfix demo`
-produces:
+(`requirements.txt`), with five advisories against them. `libfix demo` produces:
 
 | Package | Installed → result | CVE | Resolution | Why |
 |---|---|---|---|---|
@@ -44,6 +42,7 @@ produces:
 | acme-pathsafe | 1.4.2 → 1.4.2+echo.1 | CVE-2099-0003 | backport | 2.0.1 forces `acme-report` 3.1.0 → 4.0.0, a major upgrade |
 | acme-template | 3.2.0 → 3.2.0+echo.1 | CVE-2099-0004 | backport | the resolver accepts 4.0.0, but policy (`--max-bump minor`) doesn't |
 | acme-crypto-lite | 0.9.1 → – | CVE-2099-0005 | unresolved | no upstream fix exists (`last_affected`) |
+| acme-colors | 1.1.0 → 1.1.0 | – | none needed | no advisory affects it: never a finding, untouched by the fix |
 
 Then it proves the result:
 
