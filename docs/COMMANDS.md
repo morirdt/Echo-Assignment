@@ -165,7 +165,7 @@ The command for the presentation (`cli.cmd_demo`). It takes no options.
 1. **Safety check:** it must run from the repo root (where `fixtures/` lives). `out/` is a
    relative path, so this stops it from wiping an `out/` directory somewhere else.
 2. **Wipe `out/`**, including the uv cache, so no build from an earlier run can be reused.
-3. **Rebuild the upstream index** (`scripts/build_upstream_index.py`): the 15 toy wheels.
+3. **Rebuild the upstream index** (`scripts/build_upstream_index.py`): the 16 toy wheels.
 4. **Run `fix`** on the demo scenario with `--max-bump minor`, printing the same three tables
    and writing the same files.
 5. **Summary** from `out/report.json`: the count per plan type, the CVEs still open, and the

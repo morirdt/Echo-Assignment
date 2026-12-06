@@ -22,7 +22,7 @@ done, and what is next.
 - **Fresh-clone test:** passed (2026-12-05). A clean clone set up exactly as the README says runs
   `demo` and all 49 tests; its `report.json` and Echo wheels are byte-identical to the working
   copy's, so the builds are reproducible across directories.
-- **Tests:** 49 passed, 0 failed (~6s).
+- **Tests:** 50 passed, 0 failed (~7s).
 - **`src/` size:** ~1,200 lines in total, about two thirds code (over the ~800 guide).
 - **Docs:** `README.md` (run instructions, demo output, design notes, non-goals) and
   `docs/COMMANDS.md` (each command step by step).
@@ -224,3 +224,4 @@ The re-scan shows only CVE-2099-0005 open.
 - 2026-12-05: Checkpoint D reached. `demo` written by Claude at Mori's request: bump 2, backport 2, unresolved 1, exit 2; only CVE-2099-0005 open after the fix. `docs/COMMANDS.md` updated.
 - 2026-12-05: Removed the unimplemented `--live` flag from the CLI, docs and README; the stretch item stays.
 - 2026-12-05: README written by Claude at Mori's request (Checkpoint E). Fresh-clone test passed: same results, byte-identical report and wheels.
+- 2026-12-06: Added `acme-colors 1.1.0` to the scenario at Mori's request: direct, no advisories, so detection skips it and the fix leaves it alone. 16 wheels; 50 tests pass; demo results unchanged.

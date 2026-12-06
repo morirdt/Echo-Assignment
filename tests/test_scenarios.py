@@ -32,6 +32,13 @@ def test_checkpoint_a_five_findings(findings):
     assert findings["acme-yaml"].direct and not findings["acme-urlparse"].direct
 
 
+def test_clean_package_is_skipped(scenario, findings):
+    """acme-colors is installed (and direct) but no advisory affects it: no finding at all."""
+    lock, intent = scenario
+    assert lock["acme-colors"] == "1.1.0" and "acme-colors>=1.0" in intent
+    assert "acme-colors" not in findings
+
+
 @pytest.mark.parametrize(
     "pkg,resolution,target",
     [

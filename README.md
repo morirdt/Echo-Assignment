@@ -23,7 +23,7 @@ Requires [`uv`](https://docs.astral.sh/uv/) and `git` on `PATH`.
 uv venv --python 3.12
 uv pip install -e '.[dev]'
 uv run libfix demo        # from scratch: wipe out/, build the toy index, fix, verify
-uv run pytest -q          # 49 tests, ~6s
+uv run pytest -q          # 50 tests, ~7s
 ```
 
 `libfix demo` takes about 4 seconds, uses no network, and gives the same output every run. The
@@ -32,8 +32,10 @@ other commands (`scan`, `plan`, `fix`) are explained step by step in
 
 ## What the demo shows
 
-The scenario: a project asks for five packages (`requirements.in`) and has seven installed
-(`requirements.txt`), with five advisories against them. `libfix demo` produces:
+The scenario: a project asks for six packages (`requirements.in`) and has eight installed
+(`requirements.txt`), with five advisories against them. One installed package, `acme-colors`,
+has no advisories, so it never appears in a finding and stays untouched by the fix. `libfix demo`
+produces:
 
 | Package | Installed → result | CVE | Resolution | Why |
 |---|---|---|---|---|

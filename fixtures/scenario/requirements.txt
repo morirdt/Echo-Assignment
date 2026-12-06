@@ -7,3 +7,4 @@ acme-pathsafe==1.4.2
     # via acme-report
 acme-template==3.2.0
 acme-crypto-lite==0.9.1
+acme-colors==1.1.0
