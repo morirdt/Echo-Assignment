@@ -116,8 +116,8 @@ class EcosystemAdapter(Protocol):
 ```
 
 Adding npm later means writing `ecosystems/npm.py` (semver ordering, `package-lock.json`,
-`npm install --package-lock-only` as the resolver, `-echo.N` prerelease/build tag scheme). The core
-doesn't change. Mention this in the README.
+`npm install --package-lock-only` as the resolver). The core doesn't change. The Echo version
+scheme for npm is an open decision: semver has no equivalent of a PEP 440 local label. Mention this in the README.
 
 ---
 
@@ -180,6 +180,7 @@ metadata.
 | `acme-report` | 3.1.0, 4.0.0 | 3.1.0: `acme-pathsafe>=1.4,<2` · 4.0.0: `acme-pathsafe>=2` |
 | `acme-template` | 3.2.0, 4.0.0 | – |
 | `acme-crypto-lite` | 0.9.1 | – |
+| `acme-colors` | 1.1.0 | – |
 
 ### Intent and lock
 
@@ -190,6 +191,7 @@ acme-http==2.0.0
 acme-report>=3.1
 acme-template>=3.2
 acme-crypto-lite
+acme-colors>=1.0
 ```
 `fixtures/scenario/requirements.txt` (the lock, i.e. what's installed today):
 ```
@@ -200,6 +202,7 @@ acme-report==3.1.0
 acme-pathsafe==1.4.2      # transitive, via acme-report
 acme-template==3.2.0
 acme-crypto-lite==0.9.1
+acme-colors==1.1.0        # no advisories: detection skips it
 ```
 
 ### Advisories and expected outcomes (these are the acceptance tests)
